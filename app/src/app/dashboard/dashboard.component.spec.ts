@@ -4,7 +4,7 @@ import { NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Meldung, MeldungenService } from '../meldungen.service';
+import { Meldung, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
 import { DashboardComponent } from './dashboard.component';
 
@@ -12,7 +12,11 @@ describe('DashboardComponent', () => {
   const meldungenService = {
     findeMeldungenFuerBuerger: vi.fn(),
     findeAlleMeldungen: vi.fn(),
-    erstelleMeldung: vi.fn()
+    erstelleMeldung: vi.fn(),
+    weiseBearbeiterZu: vi.fn(),
+    hebeBearbeiterZuordnungAuf: vi.fn(),
+    fuegeKommentarHinzu: vi.fn(),
+    aendereStatus: vi.fn()
   };
   const sessionService = { getCurrentUser: vi.fn() };
   const router = { navigate: vi.fn() };
@@ -73,7 +77,19 @@ describe('DashboardComponent', () => {
   it('zeigt Mitarbeitern eigene Zuordnungen und nicht zugewiesene Meldungen, aber keinen Erstellen-Button', () => {
     const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
     const assignedToUser = report('meldung-1', 'buerger-1', user.id, '2026-12-05T10:00:00');
+    const commentedAssignedToUser = {
+      ...report('meldung-8', 'buerger-8', user.id, '2026-12-05T11:00:00'),
+      status: 'KOMMENTIERT'
+    };
     const newerAssignedToUser = report('meldung-4', 'buerger-4', user.id, '2026-12-05T12:00:00');
+    const completedAssignedToUser = {
+      ...report('meldung-6', 'buerger-6', user.id, '2026-12-05T13:00:00'),
+      status: 'ERLEDIGT'
+    };
+    const rejectedAssignedToUser = {
+      ...report('meldung-7', 'buerger-7', user.id, '2026-12-05T14:00:00'),
+      status: 'ABGELEHNT'
+    };
     const assignedToOther = report('meldung-2', 'buerger-2', 'bearbeiter-2');
     const unassigned = report('meldung-3', 'buerger-3', null, '2026-12-05T09:00:00');
     const newerUnassigned = report('meldung-5', 'buerger-5', null, '2026-12-05T11:00:00');
@@ -82,8 +98,11 @@ describe('DashboardComponent', () => {
       assignedToUser,
       assignedToOther,
       unassigned,
+      commentedAssignedToUser,
       newerAssignedToUser,
-      newerUnassigned
+      newerUnassigned,
+      completedAssignedToUser,
+      rejectedAssignedToUser
     ]));
 
     component.ngOnInit();
@@ -91,7 +110,9 @@ describe('DashboardComponent', () => {
     expect(component.istBearbeiter).toBe(true);
     expect(component.istBuerger).toBe(false);
     expect(meldungenService.findeAlleMeldungen).toHaveBeenCalledOnce();
-    expect(component.zugeordneteMeldungen).toEqual([newerAssignedToUser, assignedToUser]);
+    expect(component.zugeordneteMeldungen)
+      .toEqual([newerAssignedToUser, commentedAssignedToUser, assignedToUser]);
+    expect(component.abgeschlosseneMeldungen).toEqual([rejectedAssignedToUser, completedAssignedToUser]);
     expect(component.offeneMeldungen).toEqual([newerUnassigned, unassigned]);
   });
 
@@ -104,6 +125,9 @@ describe('DashboardComponent', () => {
     fixture.nativeElement.querySelector('.create-report').click();
     fixture.detectChanges();
 
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.classList.contains('report-detail-dialog')).toBe(true);
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(fixture.nativeElement.querySelector('select[name="category"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[name="subject"]').getAttribute('maxlength')).toBe('100');
     expect(fixture.nativeElement.querySelector('textarea[name="reportText"]')).not.toBeNull();
@@ -130,8 +154,8 @@ describe('DashboardComponent', () => {
     const card = fixture.nativeElement.querySelector('.report-card');
 
     expect(card.querySelector('img, script')).toBeNull();
-    expect(card.querySelector('h3').textContent).toBe(unsafeReport.betreff);
-    expect(card.querySelector('p').textContent).toBe(unsafeReport.text);
+    expect(card.querySelector('.report-card-title').textContent).toBe(unsafeReport.betreff);
+    expect(card.querySelector('.report-card-description').textContent).toBe(unsafeReport.text);
     expect(card.textContent).toContain('2 Kommentare');
     expect(card.querySelector('time').textContent.trim()).toBe('05.12.2026, 16:00 Uhr');
   });
@@ -146,7 +170,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.report-card > p').textContent)
+    expect(fixture.nativeElement.querySelector('.report-card-description').textContent)
       .toBe(`${'a'.repeat(250)}...`);
   });
 
@@ -168,6 +192,206 @@ describe('DashboardComponent', () => {
     expect(fixture.nativeElement.querySelector('.create-report')).toBeNull();
     expect(fixture.nativeElement.querySelector('.assigned-section')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.unassigned-section')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.bearbeitet-section')).not.toBeNull();
+  });
+
+  it('öffnet Bürgern die vollständige Meldung und zeigt Kommentare ohne Zuordnungsdaten oder Schreibformular', () => {
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    const ownReport: Meldung = {
+      ...report('meldung-1', user.id, 'bearbeiter-1'),
+      betreff: 'Eigene Meldung',
+      text: 'Vollständige Beschreibung',
+      kommentare: [{
+        betreff: 'Bearbeitungsstand',
+        text: 'Die Reparatur ist beauftragt.',
+        erstellerId: 'bearbeiter-1',
+        erstellZeitpunkt: '2026-12-05T13:00:00'
+      }]
+    };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([ownReport]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.report-card').click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.textContent).toContain('Vollständige Beschreibung');
+    expect(dialog.textContent).toContain('Die Reparatur ist beauftragt.');
+    expect(dialog.querySelector('.report-detail-header time').textContent.trim())
+      .toBe('05.12.2026, 12:00 Uhr');
+    expect(dialog.textContent).not.toContain(ownReport.id);
+    expect(dialog.textContent).not.toContain(ownReport.melderId);
+    expect(dialog.textContent).not.toContain(ownReport.bearbeiterId);
+    expect(dialog.textContent).not.toContain('Zuordnung');
+    expect(dialog.textContent).not.toContain('Mir zuordnen');
+    expect(dialog.querySelector('.comment-form')).toBeNull();
+  });
+
+  it('ordnet ein Ticket dem angemeldeten Bearbeiter zu und verschiebt es in dessen Liste', () => {
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const unassigned = report('meldung-1', 'buerger-1', null);
+    const assigned = { ...unassigned, bearbeiterId: user.id, status: 'IN_BEARBEITUNG' };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([unassigned]));
+    meldungenService.weiseBearbeiterZu.mockReturnValue(of(assigned));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.unassigned-section .report-card').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.open-report-count').textContent.trim()).toBe('1 Offen');
+    expect(fixture.nativeElement.querySelector('[role="dialog"]').textContent).toContain('Mir zuweisen');
+
+    fixture.nativeElement.querySelector('[role="dialog"] .assignment-toggle').click();
+    fixture.detectChanges();
+
+    expect(meldungenService.weiseBearbeiterZu).toHaveBeenCalledWith(unassigned.id, user.id);
+    expect(fixture.componentInstance.zugeordneteMeldungen).toEqual([assigned]);
+    expect(fixture.componentInstance.offeneMeldungen).toEqual([]);
+    expect(fixture.nativeElement.querySelector('.open-report-count').textContent.trim()).toBe('0 Offen');
+    expect(fixture.nativeElement.querySelector('.comment-form')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.comment-form button[type="button"]')).toHaveLength(0);
+  });
+
+  it('zeigt Mitarbeitern Meldungsdetails ohne Bürgerdaten oder technische IDs', () => {
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const assigned = {
+      ...report('interne-meldungs-id', 'interne-buerger-id', user.id),
+      betreff: 'Schlagloch vor der Schule',
+      status: 'IN_BEARBEITUNG',
+      kommentare: [{
+        betreff: 'Status',
+        text: 'Wird geprüft.',
+        erstellerId: 'interne-bearbeiter-id',
+        erstellZeitpunkt: '2026-12-05T13:00:00'
+      }]
+    };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([assigned]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.open-report-count').textContent.trim()).toBe('0 Offen');
+    fixture.nativeElement.querySelector('.assigned-section .report-card').click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.textContent).toContain('Dir zugewiesen');
+    expect(dialog.textContent).toContain('Zuweisung freigeben');
+    expect(dialog.textContent).not.toContain('Meldender Bürger');
+    expect(dialog.textContent).not.toContain('Meldungs-ID');
+    expect(dialog.textContent).not.toContain('Bürger-ID');
+    expect(dialog.textContent).not.toContain('Bearbeiter-ID');
+    expect(dialog.textContent).not.toContain('interne-meldungs-id');
+    expect(dialog.textContent).not.toContain('interne-buerger-id');
+    expect(dialog.textContent).not.toContain('interne-bearbeiter-id');
+  });
+
+  it('gibt eine eigene Zuordnung frei und verschiebt die Meldung in die offenen Meldungen', () => {
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const assigned = {
+      ...report('meldung-1', 'buerger-1', user.id),
+      status: 'IN_BEARBEITUNG'
+    };
+    const unassigned = { ...assigned, bearbeiterId: null, status: 'EINGEREICHT' };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([assigned]));
+    meldungenService.hebeBearbeiterZuordnungAuf.mockReturnValue(of(unassigned));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.assigned-section .report-card').click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.assignment-toggle').click();
+    fixture.detectChanges();
+
+    expect(meldungenService.hebeBearbeiterZuordnungAuf).toHaveBeenCalledWith(assigned.id);
+    expect(fixture.componentInstance.zugeordneteMeldungen).toEqual([]);
+    expect(fixture.componentInstance.offeneMeldungen).toEqual([unassigned]);
+    expect(fixture.nativeElement.querySelector('.open-report-count').textContent.trim()).toBe('1 Offen');
+    expect(fixture.nativeElement.querySelector('[role="dialog"]').textContent).toContain('Mir zuweisen');
+    expect(fixture.componentInstance.detailSuccessMessage).toBe('Die Zuordnung wurde freigegeben.');
+  });
+
+  it('sendet Kommentare für zugewiesene Meldungen des angemeldeten Bearbeiters', () => {
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const assigned = report('meldung-1', 'buerger-1', user.id);
+    const updated = {
+      ...assigned,
+      status: 'KOMMENTIERT',
+      kommentare: [{
+        betreff: 'Bearbeitungsstand',
+        text: 'Die Reparatur ist beauftragt.',
+        erstellerId: user.id,
+        erstellZeitpunkt: '2026-12-05T13:00:00'
+      }]
+    };
+    component.nutzer = user;
+    component.ausgewaehlteMeldung = assigned;
+    component.kommentarBetreff = 'Bearbeitungsstand';
+    component.kommentarText = 'Die Reparatur ist beauftragt.';
+    meldungenService.fuegeKommentarHinzu.mockReturnValue(of(updated));
+    const form = { invalid: false, resetForm: vi.fn() };
+
+    component.reicheKommentarEin(form);
+
+    expect(meldungenService.fuegeKommentarHinzu).toHaveBeenCalledWith(assigned.id, user.id, {
+      betreff: 'Bearbeitungsstand',
+      text: 'Die Reparatur ist beauftragt.'
+    });
+    expect(component.ausgewaehlteMeldung).toEqual(updated);
+    expect(form.resetForm).toHaveBeenCalledOnce();
+    expect(component.detailSuccessMessage).toBe('Der Kommentar wurde hinzugefügt.');
+  });
+
+  it.each([
+    ['lehnt eine Meldung ab', 'ABGELEHNT', 'Ablehnen'],
+    ['schließt eine Meldung ab', 'ERLEDIGT', 'Bearbeitung abschließen']
+  ] as const)(
+    '%s und verschiebt sie in die abgeschlossenen Meldungen',
+    (_beschreibung, status: MeldungsEndstatus, buttonText) => {
+      const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+      const assigned = { ...report('meldung-status', 'buerger-1', user.id), status: 'KOMMENTIERT' };
+      const updated = { ...assigned, status };
+      sessionService.getCurrentUser.mockReturnValue(user);
+      meldungenService.findeAlleMeldungen.mockReturnValue(of([assigned]));
+      meldungenService.aendereStatus.mockReturnValue(of(updated));
+      const fixture = TestBed.createComponent(DashboardComponent);
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('.assigned-section .report-card').click();
+      fixture.detectChanges();
+      const buttons = fixture.nativeElement.querySelectorAll('.comment-form button') as NodeListOf<HTMLButtonElement>;
+      const action = Array.from(buttons)
+        .find((button) => button.textContent?.trim() === buttonText);
+
+      expect(action).toBeDefined();
+      action?.click();
+      fixture.detectChanges();
+
+      expect(meldungenService.aendereStatus).toHaveBeenCalledWith(assigned.id, status);
+      expect(fixture.componentInstance.zugeordneteMeldungen).toEqual([]);
+      expect(fixture.componentInstance.abgeschlosseneMeldungen).toEqual([updated]);
+      expect(fixture.nativeElement.querySelector('.bearbeitet-section .report-card')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.bearbeitet-section .report-card').textContent)
+        .toContain(assigned.betreff);
+    }
+  );
+
+  it('verhindert Statusänderungen bei nicht kommentierten oder fremd zugewiesenen Meldungen', () => {
+    component.nutzer = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    component.ausgewaehlteMeldung = report('meldung-1', 'buerger-1', 'bearbeiter-1');
+    component.aendereStatus('ERLEDIGT');
+
+    component.ausgewaehlteMeldung = {
+      ...report('meldung-2', 'buerger-2', 'bearbeiter-2'),
+      status: 'KOMMENTIERT'
+    };
+    component.aendereStatus('ABGELEHNT');
+
+    expect(meldungenService.aendereStatus).not.toHaveBeenCalled();
   });
 
   it('leitet Nutzer ohne Sitzung zum Login weiter', () => {
@@ -229,6 +453,17 @@ describe('DashboardComponent', () => {
       betreff,
       text: 'Text'
     });
+  });
+
+  it('verhindert das Zuordnen und Kommentieren durch einen Bürger', () => {
+    component.nutzer = { id: 'buerger-1', rolle: 'BUERGER' };
+    component.ausgewaehlteMeldung = report('meldung-1', 'buerger-1', null);
+
+    component.weiseMeldungMirZu();
+    component.reicheKommentarEin({ invalid: false, resetForm: vi.fn() });
+
+    expect(meldungenService.weiseBearbeiterZu).not.toHaveBeenCalled();
+    expect(meldungenService.fuegeKommentarHinzu).not.toHaveBeenCalled();
   });
 
   function report(

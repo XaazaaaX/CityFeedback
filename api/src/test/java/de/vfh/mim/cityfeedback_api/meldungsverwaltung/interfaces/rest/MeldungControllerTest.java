@@ -28,9 +28,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -282,6 +284,43 @@ class MeldungControllerTest {
                             .content(body))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.title").value("Unzulässiger Statuswechsel"));
+        }
+    }
+
+    @Nested
+    @DisplayName("DELETE /api/meldungen/{id}/bearbeiter")
+    class BearbeiterZuordnungAufheben {
+
+        @Test
+        @DisplayName("hebt die Zuordnung auf und liefert die offene Meldung")
+        void erfolgreich() throws Exception {
+            when(service.hebeBearbeiterZuordnungAuf(MELDUNG_ID))
+                    .thenReturn(meldung(MELDUNG_ID, Status.EINGEREICHT, null, null));
+
+            mvc.perform(delete(URL + "/" + MELDUNG_ID + "/bearbeiter"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("EINGEREICHT"))
+                    .andExpect(jsonPath("$.bearbeiterId").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("liefert 404 wenn Meldung nicht existiert")
+        void nichtGefunden() throws Exception {
+            when(service.hebeBearbeiterZuordnungAuf(UNBEKANNT_ID))
+                    .thenThrow(new MeldungNichtGefundenException(UNBEKANNT_ID));
+
+            mvc.perform(delete(URL + "/" + UNBEKANNT_ID + "/bearbeiter"))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("liefert 409 wenn die Zuordnung nicht aufgehoben werden kann")
+        void unzulaessigeZuordnung() throws Exception {
+            when(service.hebeBearbeiterZuordnungAuf(MELDUNG_ID))
+                    .thenThrow(new IllegalStateException("Meldung ist abgeschlossen."));
+
+            mvc.perform(delete(URL + "/" + MELDUNG_ID + "/bearbeiter"))
+                    .andExpect(status().isConflict());
         }
     }
 

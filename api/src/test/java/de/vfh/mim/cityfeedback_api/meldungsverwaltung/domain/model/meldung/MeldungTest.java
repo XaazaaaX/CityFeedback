@@ -97,6 +97,55 @@ class MeldungTest {
         }
 
         @Test
+        @DisplayName("hebeBearbeiterZuordnungAuf setzt vor dem ersten Kommentar auf EINGEREICHT zurück")
+        void hebtZuordnungVorKommentarAuf() {
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+
+            meldung.hebeBearbeiterZuordnungAuf();
+
+            assertEquals(Status.EINGEREICHT, meldung.getStatus());
+            assertNull(meldung.getBearbeiterId());
+        }
+
+        @Test
+        @DisplayName("hebeBearbeiterZuordnungAuf behält nach Kommentierung Status und Kommentare")
+        void hebtZuordnungNachKommentarAuf() {
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+            meldung.kommentieren(BEARBEITER_ID, "Stand", "Wird geprüft.");
+
+            meldung.hebeBearbeiterZuordnungAuf();
+
+            assertEquals(Status.KOMMENTIERT, meldung.getStatus());
+            assertNull(meldung.getBearbeiterId());
+            assertEquals(1, meldung.getKommentare().size());
+            assertFalse(Status.KOMMENTIERT.kannWechselnNach(Status.EINGEREICHT));
+
+            UUID neuerBearbeiter = UUID.randomUUID();
+            meldung.bearbeiterZuweisen(neuerBearbeiter);
+
+            assertEquals(Status.KOMMENTIERT, meldung.getStatus());
+            assertEquals(neuerBearbeiter, meldung.getBearbeiterId());
+        }
+
+        @Test
+        @DisplayName("hebeBearbeiterZuordnungAuf lehnt fehlende oder abgeschlossene Zuordnungen ab")
+        void hebtKeineUngueltigeZuordnungAuf() {
+            Meldung nichtZugeordnet = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            assertThrows(IllegalStateException.class, nichtZugeordnet::hebeBearbeiterZuordnungAuf);
+
+            Meldung erledigt = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            erledigt.bearbeiterZuweisen(BEARBEITER_ID);
+            erledigt.kommentieren(BEARBEITER_ID, "Fertig", "Abgeschlossen.");
+            erledigt.erledigen();
+
+            assertThrows(IllegalStateException.class, erledigt::hebeBearbeiterZuordnungAuf);
+            assertEquals(BEARBEITER_ID, erledigt.getBearbeiterId());
+            assertEquals(Status.ERLEDIGT, erledigt.getStatus());
+        }
+
+        @Test
         @DisplayName("kommentieren setzt Status auf KOMMENTIERT und fügt Kommentar hinzu")
         void kommentierenErfolgreich() {
             Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);

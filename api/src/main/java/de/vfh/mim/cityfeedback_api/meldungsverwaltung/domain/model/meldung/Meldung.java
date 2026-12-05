@@ -14,6 +14,8 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
  * Eine Meldung wird von einem Bürger eingereicht und von einem Bearbeiter
  * bearbeitet. Der Lebenszyklus folgt dem Workflow:
  * {@code EINGEREICHT → IN_BEARBEITUNG → KOMMENTIERT → ERLEDIGT | ABGELEHNT}.
+ * Eine Zuordnung kann vor der ersten Kommentierung auf {@code EINGEREICHT}
+ * zurückgesetzt werden.
  * <p>
  * Bürger und Bearbeiter werden nur über ihre UUID referenziert, es werden
  * keine Klassen aus der Nutzerverwaltung importiert.
@@ -77,16 +79,39 @@ public class Meldung {
     // --- Fachmethoden -------------------------------------------------------
 
     /**
-     * Weist einen Bearbeiter zu und setzt den Status auf
-     * {@link Status#IN_BEARBEITUNG}.
+     * Weist einen Bearbeiter zu. Eingereichte Meldungen wechseln zu
+     * {@link Status#IN_BEARBEITUNG}; kommentierte Meldungen behalten ihren Status.
      *
      * @param bearbeiterId UUID des zugewiesenen Bearbeiters
      * @throws IllegalStateException wenn der Status den Wechsel nicht erlaubt
      */
     public void bearbeiterZuweisen(UUID bearbeiterId) {
         Objects.requireNonNull(bearbeiterId, "BearbeiterId darf nicht null sein.");
-        wechsleStatus(Status.IN_BEARBEITUNG);
+        if (status == Status.KOMMENTIERT) {
+            if (this.bearbeiterId != null) {
+                throw new IllegalStateException("Meldung ist bereits einem Bearbeiter zugeordnet.");
+            }
+        } else {
+            wechsleStatus(Status.IN_BEARBEITUNG);
+        }
         this.bearbeiterId = bearbeiterId;
+    }
+
+    /**
+     * Hebt die Bearbeiterzuordnung auf. Vor der ersten Kommentierung wird der
+     * Status auf {@link Status#EINGEREICHT} zurückgesetzt; danach bleibt er
+     * {@link Status#KOMMENTIERT}.
+     *
+     * @throws IllegalStateException wenn keine Zuordnung besteht oder die Meldung abgeschlossen ist
+     */
+    public void hebeBearbeiterZuordnungAuf() {
+        if (bearbeiterId == null) {
+            throw new IllegalStateException("Meldung ist keinem Bearbeiter zugeordnet.");
+        }
+        if (status != Status.KOMMENTIERT) {
+            wechsleStatus(Status.EINGEREICHT);
+        }
+        bearbeiterId = null;
     }
 
     /**

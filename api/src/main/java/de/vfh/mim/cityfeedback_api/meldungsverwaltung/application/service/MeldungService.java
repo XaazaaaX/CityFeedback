@@ -63,6 +63,13 @@ public class MeldungService {
         return meldung;
     }
 
+    public Meldung hebeBearbeiterZuordnungAuf(UUID meldungId) {
+        Meldung meldung = ladeMeldungBeiId(meldungId);
+        meldung.hebeBearbeiterZuordnungAuf();
+        repository.save(meldung);
+        return meldung;
+    }
+
     public Meldung fuegeKommentarHinzu(FuegeKommentarHinzuCommand command) {
         Meldung meldung = ladeMeldungBeiId(command.meldungId());
         meldung.kommentieren(command.bearbeiterId(), command.betreff(), command.text());

@@ -55,6 +55,7 @@ class MeldungServiceTest {
     private static final UUID MELDER_1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID MELDER_2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID BEARBEITER_1 = UUID.fromString("00000000-0000-0000-0000-000000000003");
+    private static final UUID BEARBEITER_2 = UUID.fromString("00000000-0000-0000-0000-000000000004");
 
     private Meldung basisMeldung;
 
@@ -125,6 +126,26 @@ class MeldungServiceTest {
 
         assertEquals(Status.IN_BEARBEITUNG, aktualisiert.getStatus());
         assertEquals(BEARBEITER_1, aktualisiert.getBearbeiterId());
+    }
+
+    @Test
+    @DisplayName("hebeBearbeiterZuordnungAuf speichert Meldung wieder als offen")
+    void hebeBearbeiterZuordnungAufErfolgreich() {
+        service.weiseBearbeiterZu(new WeiseBearbeiterZuCommand(basisMeldung.getId().value(), BEARBEITER_1));
+        service.fuegeKommentarHinzu(new FuegeKommentarHinzuCommand(
+                basisMeldung.getId().value(), BEARBEITER_1, "Stand", "Wird geprüft."));
+
+        Meldung aktualisiert = service.hebeBearbeiterZuordnungAuf(basisMeldung.getId().value());
+
+        assertEquals(Status.KOMMENTIERT, aktualisiert.getStatus());
+        assertNull(aktualisiert.getBearbeiterId());
+        assertEquals(1, aktualisiert.getKommentare().size());
+        assertEquals(aktualisiert, service.findeMeldung(basisMeldung.getId().value()));
+
+        Meldung neuZugeordnet = service.weiseBearbeiterZu(new WeiseBearbeiterZuCommand(
+                basisMeldung.getId().value(), BEARBEITER_2));
+        assertEquals(Status.KOMMENTIERT, neuZugeordnet.getStatus());
+        assertEquals(BEARBEITER_2, neuZugeordnet.getBearbeiterId());
     }
 
     @Test

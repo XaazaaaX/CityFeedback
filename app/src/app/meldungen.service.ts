@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 export type Meldungskategorie = 'VERKEHR' | 'UMWELT' | 'INFRASTRUKTUR' | 'SONSTIGES';
+export type MeldungsEndstatus = 'ERLEDIGT' | 'ABGELEHNT';
 
 export interface MeldungKommentar {
   betreff: string;
@@ -29,6 +30,11 @@ export interface NeueMeldung {
   text: string;
 }
 
+export interface NeuerKommentar {
+  betreff: string;
+  text: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MeldungenService {
   private readonly http = inject(HttpClient);
@@ -44,5 +50,28 @@ export class MeldungenService {
 
   erstelleMeldung(melderId: string, meldung: NeueMeldung): Observable<Meldung> {
     return this.http.post<Meldung>(this.apiUrl, { melderId, ...meldung });
+  }
+
+  weiseBearbeiterZu(meldungId: string, bearbeiterId: string): Observable<Meldung> {
+    return this.http.put<Meldung>(`${this.apiUrl}/${meldungId}/bearbeiter`, { bearbeiterId });
+  }
+
+  hebeBearbeiterZuordnungAuf(meldungId: string): Observable<Meldung> {
+    return this.http.delete<Meldung>(`${this.apiUrl}/${meldungId}/bearbeiter`);
+  }
+
+  fuegeKommentarHinzu(
+    meldungId: string,
+    bearbeiterId: string,
+    kommentar: NeuerKommentar
+  ): Observable<Meldung> {
+    return this.http.post<Meldung>(`${this.apiUrl}/${meldungId}/kommentare`, {
+      bearbeiterId,
+      ...kommentar
+    });
+  }
+
+  aendereStatus(meldungId: string, status: MeldungsEndstatus): Observable<Meldung> {
+    return this.http.put<Meldung>(`${this.apiUrl}/${meldungId}/status`, { status });
   }
 }

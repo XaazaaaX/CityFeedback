@@ -10,16 +10,15 @@
   justify-self: start;
 }
 
-.report-form-card,
-.report-section {
+.report-section,
+.report-detail-dialog {
   padding: 1.5rem;
   background: #fff;
   border: 1px solid #e8eaf0;
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: 0 8px 24px rgb(23 32 51 / 6%);
 }
 
-.report-form-card h1,
 .report-section h1,
 .report-section h2 {
   margin: 0 0 1rem;
@@ -42,7 +41,7 @@
   min-height: 44px;
   padding: 0.65rem 0.75rem;
   border: 1px solid #b9bfce;
-  border-radius: 6px;
+  border-radius: 10px;
   color: inherit;
   font: inherit;
 }
@@ -72,12 +71,38 @@
   margin-bottom: 1rem;
 }
 
+.unassigned-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.unassigned-section-heading h2 {
+  margin: 0;
+}
+
+.open-report-count {
+  flex: 0 0 auto;
+  padding: 0.3rem 0.75rem;
+  border-radius: 10px;
+  color: #667085;
+  background: #f0f2f5;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .assigned-section {
   border-left: 5px solid #266cb7;
 }
 
 .unassigned-section {
   border-left: 5px solid #d38b17;
+}
+
+.bearbeitet-section {
+  border-left: 5px solid #228e11;
 }
 
 .report-list {
@@ -89,29 +114,277 @@
   list-style: none;
 }
 
+.report-list li {
+  min-width: 0;
+}
+
 .report-card {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.9rem;
   padding: 1rem;
   border: 1px solid #e8eaf0;
-  border-radius: 8px;
+  border-radius: 10px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.report-card h2,
-.report-card h3 {
-  margin: 0 0 0.5rem;
+.report-card:hover {
+  border-color: #9ab9dc;
+  box-shadow: 0 6px 18px rgb(23 32 51 / 8%);
 }
 
-.report-card p {
-  margin: 0.5rem 0;
+.report-card:focus-visible {
+  outline: 3px solid rgb(38 108 183 / 35%);
+  outline-offset: 2px;
+}
+
+.report-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.report-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #4b5568;
+  font-size: 0.95rem;
   line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.report-card-status {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid #edf0f5;
+  color: #4b5568;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.report-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #667085;
+  font-size: 0.8rem;
+}
+
+.report-card-footer time {
+  text-align: right;
 }
 
 .report-meta,
-.report-card time {
+.report-section time {
   color: #4b5568;
   font-size: 0.9rem;
+}
+
+.report-detail-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(23 32 51 / 60%);
+  backdrop-filter: blur(3px);
+}
+
+.report-detail-dialog {
+  display: flex;
+  width: min(100%, 48rem);
+  max-height: calc(100vh - 2rem);
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.report-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-bottom: 1px solid #e8eaf0;
+  background: #f8f9fc;
+}
+
+.report-detail-header h2 {
+  margin: 0;
+  color: #172033;
+  font-size: 1.5rem;
+}
+
+.report-detail-meta {
+  margin: 0.5rem 0 0;
+  color: #667085;
+  font-size: 0.8rem;
+}
+
+.report-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+}
+
+.report-detail-tags span,
+.assignment-toggle {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #dfe5ee;
+  margin-right: 10px;
+  border-radius: 10px;
+  color: #344054;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.report-detail-close {
+  flex: 0 0 auto;
+}
+
+.report-detail-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.report-detail-body {
+  display: grid;
+  gap: 1.25rem;
+  overflow-y: auto;
+  padding: 1.5rem;
+}
+
+.report-detail-section h3,
+.comment-form h3 {
+  margin: 0 0 0.75rem;
+  color: #172033;
+}
+
+.report-full-description {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  color: #000000;
+  background: #f8f9fc;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment-card {
+  padding: 1rem;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  background: #f8f9fc;
+}
+
+.comment-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #172033;
+}
+
+.comment-card-header time,
+.comment-author {
+  color: #667085;
+  font-size: 0.8rem;
+}
+
+.comment-author {
+  margin: 0.35rem 0;
+}
+
+.comment-text {
+  margin-top: 5px;
+  color: #344054;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.assignment-toggle {
+  justify-self: start;
+  color: #21613a;
+  border-color: #c5e1ce;
+  background: #f2faf4;
+}
+
+.assignment-toggle:hover,
+.assignment-toggle:focus-visible {
+  color: #a12622;
+  border-color: #e8c1bf;
+  background: #fff7f6;
+}
+
+.assignment-toggle-release {
+  display: none;
+}
+
+.assignment-toggle:hover .assignment-toggle-current,
+.assignment-toggle:focus-visible .assignment-toggle-current {
+  display: none;
+}
+
+.assignment-toggle:hover .assignment-toggle-release,
+.assignment-toggle:focus-visible .assignment-toggle-release {
+  display: inline;
+}
+
+.assignment-toggle:disabled {
+  cursor: wait;
+}
+
+.assignment-note,
+.empty-comments {
+  margin: 0;
+  color: #667085;
+  font-size: 0.9rem;
+}
+
+.comment-form {
+  padding-top: 1rem;
+  border-top: 1px solid #e8eaf0;
 }
 
 .form-status {
   margin: 0;
   color: #21613a;
+}
+
+@media (max-width: 600px) {
+  .report-detail-header {
+    padding: 1rem;
+  }
+
+  .report-detail-body {
+    padding: 1rem;
+  }
+
 }
