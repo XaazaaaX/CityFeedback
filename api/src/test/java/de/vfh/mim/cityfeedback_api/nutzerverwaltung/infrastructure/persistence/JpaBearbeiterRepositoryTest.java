@@ -121,4 +121,14 @@ class JpaBearbeiterRepositoryTest {
         assertTrue(repository.existsByEmail(Email.of(" Vorhanden@Stadt.DE ")));
         assertFalse(repository.existsByEmail(Email.of("unbekannt@stadt.de")));
     }
+
+    @Test
+    @DisplayName("findByEmail lädt den passenden Bearbeiter und liefert leer für unbekannte Adressen")
+    void findByEmail() {
+        Bearbeiter bearbeiter = neuerBearbeiter("vorhanden@stadt.de");
+        repository.save(bearbeiter);
+
+        assertEquals(bearbeiter, repository.findByEmail(Email.of(" Vorhanden@Stadt.DE ")).orElseThrow());
+        assertTrue(repository.findByEmail(Email.of("unbekannt@stadt.de")).isEmpty());
+    }
 }

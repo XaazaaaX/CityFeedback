@@ -185,6 +185,48 @@ class MeldungControllerTest {
                     .andExpect(status().isBadRequest());
             verifyNoInteractions(service);
         }
+
+        @Test
+        @DisplayName("akzeptiert einen Betreff mit genau 100 Zeichen")
+        void akzeptiertBetreffMitMaximalerLaenge() throws Exception {
+            String betreff = "a".repeat(100);
+            when(service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                    MELDER_ID, Kategorie.VERKEHR, betreff, "Tiefes Loch")))
+                    .thenReturn(meldung(MELDUNG_ID, Status.EINGEREICHT, null, null));
+
+            String body = """
+                    {
+                        "melderId": "%s",
+                        "kategorie": "VERKEHR",
+                        "betreff": "%s",
+                        "text": "Tiefes Loch"
+                    }
+                    """.formatted(MELDER_ID, betreff);
+
+            mvc.perform(post(URL)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated());
+        }
+
+        @Test
+        @DisplayName("lehnt Betreff mit mehr als 100 Zeichen ab")
+        void lehntZuLangenBetreffAb() throws Exception {
+            String body = """
+                    {
+                        "melderId": "%s",
+                        "kategorie": "VERKEHR",
+                        "betreff": "%s",
+                        "text": "Tiefes Loch"
+                    }
+                    """.formatted(MELDER_ID, "a".repeat(101));
+
+            mvc.perform(post(URL)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+            verifyNoInteractions(service);
+        }
     }
 
     @Nested

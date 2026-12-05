@@ -1,10 +1,14 @@
 package de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.service;
 
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.model.NutzerIdentitaet;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.model.NutzerRolle;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BearbeiterRepository;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BuergerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -18,9 +22,11 @@ public class NutzerLoginService {
         this.bearbeiterRepository = bearbeiterRepository;
     }
 
-    public boolean existiertNutzerMitEmail(String email) {
+    public Optional<NutzerIdentitaet> findeNutzerMitEmail(String email) {
         Email nutzerEmail = Email.of(email);
-        return buergerRepository.existsByEmail(nutzerEmail)
-                || bearbeiterRepository.existsByEmail(nutzerEmail);
+        Optional<NutzerIdentitaet> buerger = buergerRepository.findByEmail(nutzerEmail)
+                .map(nutzer -> new NutzerIdentitaet(nutzer.getId().value(), NutzerRolle.BUERGER));
+        return buerger.or(() -> bearbeiterRepository.findByEmail(nutzerEmail)
+                .map(nutzer -> new NutzerIdentitaet(nutzer.getId().value(), NutzerRolle.BEARBEITER)));
     }
 }

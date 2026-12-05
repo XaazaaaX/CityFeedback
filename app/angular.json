@@ -82,6 +82,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.js"
+          },
           "configurations": {
             "production": {
               "buildTarget": "first-app:build:production"
@@ -95,6 +98,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "coverage": true,
             "runner": "vitest",
             "tsConfig": "tsconfig.spec.json"
           }

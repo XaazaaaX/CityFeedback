@@ -1,4 +1,117 @@
+.dashboard {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
 .create-report {
   min-height: 48px;
   padding: 0.8rem 1.2rem;
+  justify-self: start;
+}
+
+.report-form-card,
+.report-section {
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #e8eaf0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(23 32 51 / 6%);
+}
+
+.report-form-card h1,
+.report-section h1,
+.report-section h2 {
+  margin: 0 0 1rem;
+}
+
+.form-field {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.form-field label {
+  font-weight: 600;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #b9bfce;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.form-field :focus {
+  border-color: #266cb7;
+  outline: 2px solid rgb(38 108 183 / 20%);
+}
+
+.field-error {
+  margin: 0.5rem 0 0;
+  color: #a12622;
+  font-size: 0.9rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.report-section h2 {
+  margin-bottom: 1rem;
+}
+
+.assigned-section {
+  border-left: 5px solid #266cb7;
+}
+
+.unassigned-section {
+  border-left: 5px solid #d38b17;
+}
+
+.report-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-card {
+  padding: 1rem;
+  border: 1px solid #e8eaf0;
+  border-radius: 8px;
+}
+
+.report-card h2,
+.report-card h3 {
+  margin: 0 0 0.5rem;
+}
+
+.report-card p {
+  margin: 0.5rem 0;
+  line-height: 1.5;
+}
+
+.report-meta,
+.report-card time {
+  color: #4b5568;
+  font-size: 0.9rem;
+}
+
+.form-status {
+  margin: 0;
+  color: #21613a;
 }

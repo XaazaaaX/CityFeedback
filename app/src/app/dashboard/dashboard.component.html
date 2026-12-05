@@ -1,5 +1,159 @@
 <main class="page-content dashboard">
-  <button class="button button-primary create-report" type="button">
-    Neue Meldung erstellen
-  </button>
+  @if (istBuerger) {
+    <button
+      class="button button-primary create-report"
+      type="button"
+      (click)="formularAnzeigen = !formularAnzeigen"
+    >
+      Neue Meldung erstellen
+    </button>
+
+    @if (formularAnzeigen) {
+      <section class="report-form-card" aria-labelledby="report-form-heading">
+        <h1 id="report-form-heading">Neue Meldung</h1>
+        <form #meldungForm="ngForm" (ngSubmit)="reicheMeldungEin(meldungForm)" novalidate>
+          <div class="form-field">
+            <label for="category">Kategorie</label>
+            <select
+              id="category"
+              name="category"
+              [(ngModel)]="kategorie"
+              #categoryInput="ngModel"
+              required
+            >
+              <option value="" disabled>Bitte wählen</option>
+              @for (option of kategorien; track option.wert) {
+                <option [value]="option.wert">{{ option.label }}</option>
+              }
+            </select>
+            @if (submitted && categoryInput.hasError('required')) {
+              <p class="field-error">Bitte wählen Sie eine Kategorie.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="subject">Betreff</label>
+            <input
+              id="subject"
+              name="subject"
+              type="text"
+              [maxlength]="maxBetreffLaenge"
+              [(ngModel)]="betreff"
+              #subjectInput="ngModel"
+              required
+            />
+            @if (submitted && subjectInput.hasError('maxlength')) {
+              <p class="field-error">Der Betreff darf höchstens 100 Zeichen enthalten.</p>
+            }
+            @if (submitted && (subjectInput.hasError('required') || !betreff.trim())) {
+              <p class="field-error">Bitte geben Sie einen Betreff ein.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="report-text">Text der Meldung</label>
+            <textarea
+              id="report-text"
+              name="reportText"
+              rows="5"
+              [(ngModel)]="text"
+              #textInput="ngModel"
+              required
+            ></textarea>
+            @if (submitted && (textInput.hasError('required') || !text.trim())) {
+              <p class="field-error">Bitte geben Sie den Text der Meldung ein.</p>
+            }
+          </div>
+
+          <div class="form-actions">
+            <button class="button button-primary" type="submit" [disabled]="isSubmitting">
+              Bestätigen
+            </button>
+            <button class="button button-secondary" type="button" (click)="formularAnzeigen = false">
+              Abbrechen
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (successMessage) {
+      <p class="form-status" role="status">{{ successMessage }}</p>
+    }
+
+    <section class="report-section" aria-labelledby="own-reports-heading">
+      <h2 id="own-reports-heading">Meine Meldungen</h2>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (eigeneMeldungen.length === 0) {
+        <p>Sie haben noch keine Meldungen erstellt.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of eigeneMeldungen; track meldung.id) {
+            <li class="report-card">
+              <h3>{{ meldung.betreff }}</h3>
+              <p>{{ zeigeBeschreibung(meldung.text) }}</p>
+              <p class="report-meta">{{ meldung.kategorie }} · {{ meldung.status }}</p>
+              <p class="report-meta">{{ meldung.kommentare?.length ?? 0 }} Kommentare</p>
+              <time [attr.datetime]="meldung.erstellZeitpunkt">
+                {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+              </time>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (istBearbeiter) {
+    <section class="report-section assigned-section" aria-labelledby="assigned-heading">
+      <h1 id="assigned-heading">Mir zugewiesene Meldungen</h1>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (zugeordneteMeldungen.length === 0) {
+        <p>Es sind Ihnen keine Meldungen zugewiesen.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of zugeordneteMeldungen; track meldung.id) {
+            <li class="report-card">
+              <h2>{{ meldung.betreff }}</h2>
+              <p>{{ zeigeBeschreibung(meldung.text) }}</p>
+              <p class="report-meta">{{ meldung.kategorie }} · {{ meldung.status }}</p>
+              <p class="report-meta">{{ meldung.kommentare?.length ?? 0 }} Kommentare</p>
+              <time [attr.datetime]="meldung.erstellZeitpunkt">
+                {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+              </time>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="report-section unassigned-section" aria-labelledby="unassigned-heading">
+      <h2 id="unassigned-heading">Nicht zugewiesene Meldungen</h2>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (offeneMeldungen.length === 0) {
+        <p>Es gibt keine nicht zugewiesenen Meldungen.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of offeneMeldungen; track meldung.id) {
+            <li class="report-card">
+              <h3>{{ meldung.betreff }}</h3>
+              <p>{{ zeigeBeschreibung(meldung.text) }}</p>
+              <p class="report-meta">{{ meldung.kategorie }} · {{ meldung.status }}</p>
+              <p class="report-meta">{{ meldung.kommentare?.length ?? 0 }} Kommentare</p>
+              <time [attr.datetime]="meldung.erstellZeitpunkt">
+                {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+              </time>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (errorMessage) {
+    <p class="field-error" role="alert">{{ errorMessage }}</p>
+  }
 </main>

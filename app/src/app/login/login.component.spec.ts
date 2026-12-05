@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NutzerService } from '../nutzer.service';
+import { SessionService } from '../session.service';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
@@ -12,14 +14,17 @@ describe('LoginComponent', () => {
     pruefeEmail: vi.fn()
   };
   const router = { navigate: vi.fn() };
+  const sessionService = { setCurrentUser: vi.fn() };
   let component: LoginComponent;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     TestBed.configureTestingModule({
       providers: [
         { provide: NutzerService, useValue: nutzerService },
-        { provide: Router, useValue: router }
+        { provide: Router, useValue: router },
+        { provide: SessionService, useValue: sessionService },
+        { provide: ChangeDetectorRef, useValue: { detectChanges: vi.fn() } }
       ]
     });
     component = TestBed.runInInjectionContext(() => new LoginComponent());
@@ -28,23 +33,28 @@ describe('LoginComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('sendet die E-Mail ans Backend und leitet bei einem Treffer zum Dashboard weiter', () => {
-    nutzerService.pruefeEmail.mockReturnValue(of(true));
+    const user = { id: 'buerger-id', rolle: 'BUERGER' as const };
+    nutzerService.pruefeEmail.mockReturnValue(of(user));
     component.email = 'max@example.com';
 
     component.login({ invalid: false });
 
     expect(nutzerService.pruefeEmail).toHaveBeenCalledWith('max@example.com');
+    expect(sessionService.setCurrentUser).toHaveBeenCalledWith(user);
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
     expect(component.errorMessage).toBe('');
     expect(component.isSubmitting).toBe(false);
   });
 
   it('zeigt eine Fehlermeldung an, wenn die E-Mail keinem Nutzer zugeordnet ist', () => {
-    nutzerService.pruefeEmail.mockReturnValue(of(false));
+    nutzerService.pruefeEmail.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 }))
+    );
 
     component.login({ invalid: false });
 
     expect(component.errorMessage).toBe('Die E-Mail-Adresse existiert nicht.');
+    expect(sessionService.setCurrentUser).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
     expect(component.isSubmitting).toBe(false);
   });

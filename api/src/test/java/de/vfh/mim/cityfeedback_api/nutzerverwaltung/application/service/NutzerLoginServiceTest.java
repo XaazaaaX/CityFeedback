@@ -1,6 +1,14 @@
 package de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.service;
 
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.model.NutzerIdentitaet;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.model.NutzerRolle;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.bearbeiter.Abteilung;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.bearbeiter.Bearbeiter;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.buerger.Buerger;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Nachname;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Vorname;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BearbeiterRepository;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BuergerRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,7 +17,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -19,6 +30,8 @@ import static org.mockito.Mockito.when;
 class NutzerLoginServiceTest {
 
     private static final Email EMAIL = Email.of("max@example.com");
+    private static final UUID BUERGER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID BEARBEITER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
     @Mock
     private BuergerRepository buergerRepository;
@@ -34,37 +47,56 @@ class NutzerLoginServiceTest {
     }
 
     @Test
-    void erkenntExistierendenBuerger() {
-        when(buergerRepository.existsByEmail(EMAIL)).thenReturn(true);
+    void liefertIdentitaetFuerExistierendenBuerger() {
+        when(buergerRepository.findByEmail(EMAIL)).thenReturn(Optional.of(buerger()));
 
-        assertTrue(service.existiertNutzerMitEmail(EMAIL.value()));
+        Optional<NutzerIdentitaet> identitaet = service.findeNutzerMitEmail(EMAIL.value());
 
+        assertEquals(Optional.of(new NutzerIdentitaet(BUERGER_ID, NutzerRolle.BUERGER)), identitaet);
         verifyNoInteractions(bearbeiterRepository);
     }
 
     @Test
-    void erkenntExistierendenBearbeiter() {
-        when(bearbeiterRepository.existsByEmail(EMAIL)).thenReturn(true);
+    void liefertIdentitaetFuerExistierendenBearbeiter() {
+        when(bearbeiterRepository.findByEmail(EMAIL)).thenReturn(Optional.of(bearbeiter()));
 
-        assertTrue(service.existiertNutzerMitEmail(EMAIL.value()));
+        Optional<NutzerIdentitaet> identitaet = service.findeNutzerMitEmail(EMAIL.value());
 
-        verify(buergerRepository).existsByEmail(EMAIL);
+        assertEquals(Optional.of(new NutzerIdentitaet(BEARBEITER_ID, NutzerRolle.BEARBEITER)), identitaet);
+        verify(buergerRepository).findByEmail(EMAIL);
     }
 
     @Test
-    void gibtFalseWennKeinNutzerDieEmailHat() {
-        assertFalse(service.existiertNutzerMitEmail(EMAIL.value()));
+    void liefertLeeresErgebnisWennKeinNutzerDieEmailHat() {
+        assertTrue(service.findeNutzerMitEmail(EMAIL.value()).isEmpty());
 
-        verify(buergerRepository).existsByEmail(EMAIL);
-        verify(bearbeiterRepository).existsByEmail(EMAIL);
+        verify(buergerRepository).findByEmail(EMAIL);
+        verify(bearbeiterRepository).findByEmail(EMAIL);
     }
 
     @Test
     void normalisiertDieEmailVorDerSuche() {
-        when(buergerRepository.existsByEmail(EMAIL)).thenReturn(true);
+        when(buergerRepository.findByEmail(EMAIL)).thenReturn(Optional.of(buerger()));
 
-        assertTrue(service.existiertNutzerMitEmail(" MAX@EXAMPLE.COM "));
+        assertTrue(service.findeNutzerMitEmail(" MAX@EXAMPLE.COM ").isPresent());
 
-        verify(buergerRepository).existsByEmail(EMAIL);
+        verify(buergerRepository).findByEmail(EMAIL);
+    }
+
+    private static Buerger buerger() {
+        return Buerger.rekonstruiere(
+                Id.of(BUERGER_ID),
+                Nachname.of("Mustermann"),
+                Vorname.of("Max"),
+                EMAIL);
+    }
+
+    private static Bearbeiter bearbeiter() {
+        return Bearbeiter.rekonstruiere(
+                Id.of(BEARBEITER_ID),
+                Nachname.of("Mustermann"),
+                Vorname.of("Max"),
+                EMAIL,
+                Abteilung.of("Bauamt"));
     }
 }

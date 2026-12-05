@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NutzerService } from '../nutzer.service';
+import { SessionService } from '../session.service';
 import { RegistrationComponent } from './registration.component';
 
 describe('RegistrationComponent', () => {
@@ -13,14 +14,16 @@ describe('RegistrationComponent', () => {
     pruefeEmail: vi.fn()
   };
   const router = { navigate: vi.fn() };
+  const sessionService = { setCurrentUser: vi.fn() };
   let component: RegistrationComponent;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     TestBed.configureTestingModule({
       providers: [
         { provide: NutzerService, useValue: nutzerService },
-        { provide: Router, useValue: router }
+        { provide: Router, useValue: router },
+        { provide: SessionService, useValue: sessionService }
       ]
     });
     component = TestBed.runInInjectionContext(() => new RegistrationComponent());
@@ -46,6 +49,7 @@ describe('RegistrationComponent', () => {
       email: 'max@example.com'
     });
     expect(form.resetForm).toHaveBeenCalledOnce();
+    expect(sessionService.setCurrentUser).toHaveBeenCalledWith({ id: 'buerger-id', rolle: 'BUERGER' });
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
     expect(component.confirmationMessage).toBe('Registrierung erfolgreich.');
     expect(component.isSubmitting).toBe(false);

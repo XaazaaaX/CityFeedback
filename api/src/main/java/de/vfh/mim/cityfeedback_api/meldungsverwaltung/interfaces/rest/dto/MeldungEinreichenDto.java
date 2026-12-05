@@ -29,7 +29,7 @@ public record MeldungEinreichenDto(
         @Schema(description = "Betreff der Meldung",
         example = "Schlagloch auf der Hauptstraße",
         requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotBlank @Size(max = 255)
+        @NotBlank @Size(max = 100)
         String betreff,
 
         @Schema(description = "Beschreibung der Meldung",

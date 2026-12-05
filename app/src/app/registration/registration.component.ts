@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NutzerService } from '../nutzer.service';
+import { SessionService } from '../session.service';
 
 @Component({
   selector: 'app-registration',
@@ -14,6 +15,7 @@ import { NutzerService } from '../nutzer.service';
 export class RegistrationComponent {
   private readonly nutzerService = inject(NutzerService);
   private readonly router = inject(Router);
+  private readonly sessionService = inject(SessionService);
 
   firstName = '';
   lastName = '';
@@ -40,7 +42,8 @@ export class RegistrationComponent {
       nachname: this.lastName,
       email: this.email
     }).subscribe({
-      next: () => {
+      next: (buerger) => {
+        this.sessionService.setCurrentUser({ id: buerger.id, rolle: 'BUERGER' });
         this.confirmationMessage = 'Registrierung erfolgreich.';
         this.isSubmitting = false;
         this.submitted = false;
