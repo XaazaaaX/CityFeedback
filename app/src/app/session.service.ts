@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 export type NutzerRolle = 'BUERGER' | 'BEARBEITER';
 
@@ -20,7 +20,24 @@ const SESSION_KEY = 'cityfeedback.nutzer';
 
 @Injectable({ providedIn: 'root' })
 export class SessionService {
+  private readonly currentUserState = signal<NutzerSitzung | null>(this.readStoredUser());
+  readonly currentUser = this.currentUserState.asReadonly();
+
   getCurrentUser(): NutzerSitzung | null {
+    return this.currentUserState();
+  }
+
+  setCurrentUser(user: NutzerSitzung): void {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    this.currentUserState.set(user);
+  }
+
+  logout(): void {
+    sessionStorage.removeItem(SESSION_KEY);
+    this.currentUserState.set(null);
+  }
+
+  private readStoredUser(): NutzerSitzung | null {
     const storedUser = sessionStorage.getItem(SESSION_KEY);
     if (storedUser === null) {
       return null;
@@ -32,9 +49,5 @@ export class SessionService {
       return null;
     }
     return user;
-  }
-
-  setCurrentUser(user: NutzerSitzung): void {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
   }
 }
