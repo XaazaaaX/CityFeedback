@@ -44,6 +44,10 @@ export class MeldungenService {
     return this.http.get<Meldung[]>(this.apiUrl, { params: { melderId } });
   }
 
+  findeMeldung(meldungId: string): Observable<Meldung> {
+    return this.http.get<Meldung>(`${this.apiUrl}/${meldungId}`);
+  }
+
   findeAlleMeldungen(): Observable<Meldung[]> {
     return this.http.get<Meldung[]>(this.apiUrl);
   }

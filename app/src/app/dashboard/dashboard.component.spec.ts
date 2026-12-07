@@ -1,9 +1,10 @@
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgForm } from '@angular/forms';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Benachrichtigung, BenachrichtigungenService } from '../benachrichtigungen.service';
 import { Meldung, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
 import { DashboardComponent } from './dashboard.component';
@@ -12,6 +13,7 @@ describe('DashboardComponent', () => {
   const meldungenService = {
     findeMeldungenFuerBuerger: vi.fn(),
     findeAlleMeldungen: vi.fn(),
+    findeMeldung: vi.fn(),
     erstelleMeldung: vi.fn(),
     weiseBearbeiterZu: vi.fn(),
     hebeBearbeiterZuordnungAuf: vi.fn(),
@@ -20,15 +22,21 @@ describe('DashboardComponent', () => {
   };
   const sessionService = { getCurrentUser: vi.fn() };
   const router = { navigate: vi.fn() };
+  const benachrichtigungenService = { ladeBenachrichtigungen: vi.fn() };
+  let queryParamMap: BehaviorSubject<ParamMap>;
   let component: DashboardComponent;
 
   beforeEach(() => {
     vi.resetAllMocks();
+    benachrichtigungenService.ladeBenachrichtigungen.mockReturnValue(of([]));
+    queryParamMap = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
         { provide: MeldungenService, useValue: meldungenService },
         { provide: SessionService, useValue: sessionService },
         { provide: Router, useValue: router },
+        { provide: BenachrichtigungenService, useValue: benachrichtigungenService },
+        { provide: ActivatedRoute, useValue: { queryParamMap } },
         { provide: ChangeDetectorRef, useValue: { detectChanges: vi.fn() } }
       ]
     });
@@ -45,6 +53,11 @@ describe('DashboardComponent', () => {
     sessionService.getCurrentUser.mockReturnValue(user);
     meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([olderReport, existingReport]));
     meldungenService.erstelleMeldung.mockReturnValue(of(newReport));
+    benachrichtigungenService.ladeBenachrichtigungen.mockReturnValue(of([
+      benachrichtigung('b-2', 'meldung-2', 'MELDUNG_EINGEREICHT',
+        'Vielen Dank! Ihre Meldung „Schlagloch“ ist bei uns eingegangen und wird bald bearbeitet.'),
+      benachrichtigung('b-1', 'meldung-1', 'MELDUNG_EINGEREICHT', 'Andere Meldung')
+    ]));
 
     component.ngOnInit();
 
@@ -71,7 +84,55 @@ describe('DashboardComponent', () => {
     expect(component.eigeneMeldungen).toEqual([newReport, existingReport, olderReport]);
     expect(component.formularAnzeigen).toBe(false);
     expect(form.resetForm).toHaveBeenCalledOnce();
-    expect(component.successMessage).toBe('Ihre Meldung wurde übermittelt.');
+    expect(benachrichtigungenService.ladeBenachrichtigungen).toHaveBeenCalledOnce();
+    expect(component.successMessage)
+      .toBe('Vielen Dank! Ihre Meldung „Schlagloch“ ist bei uns eingegangen und wird bald bearbeitet.');
+  });
+
+  it('zeigt keine selbst erzeugte Erfolgsmeldung, wenn die API keine Eingangsbestätigung liefert', () => {
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    component.nutzer = user;
+    component.kategorie = 'VERKEHR';
+    component.betreff = 'Schlagloch';
+    component.text = 'Text';
+    meldungenService.erstelleMeldung.mockReturnValue(of(report('meldung-1', user.id, null)));
+
+    component.reicheMeldungEin({ invalid: false, resetForm: vi.fn() });
+
+    expect(benachrichtigungenService.ladeBenachrichtigungen).toHaveBeenCalledOnce();
+    expect(component.successMessage).toBe('');
+  });
+
+  it('öffnet für Bürger die Meldung aus einer Benachrichtigung mit aktuellem Stand', () => {
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    const alt = report('meldung-1', user.id, null);
+    const aktuell = { ...alt, status: 'IN_BEARBEITUNG', bearbeiterId: 'bearbeiter-1' };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([alt]));
+    meldungenService.findeMeldung.mockReturnValue(of(aktuell));
+
+    component.ngOnInit();
+    expect(meldungenService.findeMeldung).not.toHaveBeenCalled();
+
+    queryParamMap.next(convertToParamMap({ meldung: 'meldung-1' }));
+
+    expect(meldungenService.findeMeldung).toHaveBeenCalledWith('meldung-1');
+    expect(component.ausgewaehlteMeldung).toEqual(aktuell);
+    expect(component.eigeneMeldungen).toEqual([aktuell]);
+    expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+      queryParams: { meldung: null },
+      replaceUrl: true
+    }));
+  });
+
+  it('reagiert für Bearbeiter nicht auf Meldungs-Parameter aus Benachrichtigungen', () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER' });
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([]));
+    queryParamMap.next(convertToParamMap({ meldung: 'meldung-1' }));
+
+    component.ngOnInit();
+
+    expect(meldungenService.findeMeldung).not.toHaveBeenCalled();
   });
 
   it('zeigt Mitarbeitern eigene Zuordnungen und nicht zugewiesene Meldungen, aber keinen Erstellen-Button', () => {
@@ -465,6 +526,24 @@ describe('DashboardComponent', () => {
     expect(meldungenService.weiseBearbeiterZu).not.toHaveBeenCalled();
     expect(meldungenService.fuegeKommentarHinzu).not.toHaveBeenCalled();
   });
+
+  function benachrichtigung(
+    id: string,
+    meldungId: string,
+    art: Benachrichtigung['art'],
+    text: string
+  ): Benachrichtigung {
+    return {
+      id,
+      empfaengerId: 'buerger-1',
+      meldungId,
+      art,
+      betreff: 'Ihre Meldung ist eingegangen',
+      text,
+      erstelltAm: '2026-12-05T15:00:00',
+      gelesen: false
+    };
+  }
 
   function report(
     id: string,

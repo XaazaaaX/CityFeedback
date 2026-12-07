@@ -1,8 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { BenachrichtigungenService } from '../benachrichtigungen.service';
 import { Meldung, Meldungskategorie, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
 
@@ -18,6 +20,9 @@ export class DashboardComponent implements OnInit {
   private readonly sessionService = inject(SessionService);
   private readonly router = inject(Router);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly benachrichtigungenService = inject(BenachrichtigungenService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kategorien: { wert: Meldungskategorie; label: string }[] = [
     { wert: 'VERKEHR', label: 'Verkehr' },
@@ -227,6 +232,9 @@ export class DashboardComponent implements OnInit {
     }
 
     this.ladeMeldungen(this.nutzer);
+    if (this.istBuerger) {
+      this.beobachteMeldungAusBenachrichtigung();
+    }
   }
 
   reicheMeldungEin(form: Pick<NgForm, 'invalid' | 'resetForm'>): void {
@@ -250,13 +258,13 @@ export class DashboardComponent implements OnInit {
         this.eigeneMeldungen = this.sortiereNachErstelldatum([...this.eigeneMeldungen, meldung]);
         this.formularAnzeigen = false;
         this.formErrorMessage = '';
-        this.successMessage = 'Ihre Meldung wurde übermittelt.';
         this.isSubmitting = false;
         this.submitted = false;
         this.kategorie = '';
         this.betreff = '';
         this.text = '';
         form.resetForm();
+        this.zeigeEingangsbestaetigung(meldung.id);
         this.changeDetectorRef.detectChanges();
       },
       error: (error: HttpErrorResponse) => {
@@ -266,6 +274,55 @@ export class DashboardComponent implements OnInit {
         this.isSubmitting = false;
         this.changeDetectorRef.detectChanges();
       }
+    });
+  }
+
+  /**
+   * Die Eingangsbestätigung erzeugt das Backend als Benachrichtigung. Nach dem Einreichen
+   * werden die Benachrichtigungen neu geladen (aktualisiert auch die Glocke) und der Text
+   * der passenden Benachrichtigung angezeigt.
+   */
+  private zeigeEingangsbestaetigung(meldungId: string): void {
+    this.benachrichtigungenService.ladeBenachrichtigungen().subscribe((benachrichtigungen) => {
+      const bestaetigung = benachrichtigungen.find((b) =>
+        b.meldungId === meldungId && b.art === 'MELDUNG_EINGEREICHT'
+      );
+      this.successMessage = bestaetigung?.text ?? '';
+      this.changeDetectorRef.detectChanges();
+    });
+  }
+
+  /** Öffnet eine Meldung, wenn sie über eine Benachrichtigung angefordert wird (?meldung=<id>). */
+  private beobachteMeldungAusBenachrichtigung(): void {
+    this.route?.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((parameter) => {
+        const meldungId = parameter.get('meldung');
+        if (meldungId !== null) {
+          this.oeffneMeldungAusBenachrichtigung(meldungId);
+        }
+      });
+  }
+
+  private oeffneMeldungAusBenachrichtigung(meldungId: string): void {
+    // Aktuellen Stand laden, die Benachrichtigung kann eine Statusänderung betreffen.
+    this.meldungenService.findeMeldung(meldungId).subscribe({
+      next: (meldung) => {
+        this.aktualisiereMeldung(meldung);
+        this.oeffneMeldung(meldung);
+        this.changeDetectorRef.detectChanges();
+      },
+      error: () => {
+        this.errorMessage = 'Die Meldung zur Benachrichtigung konnte nicht geladen werden.';
+        this.changeDetectorRef.detectChanges();
+      }
+    });
+    // Parameter entfernen, damit ein erneuter Klick auf dieselbe Benachrichtigung wieder wirkt.
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { meldung: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
     });
   }
 
