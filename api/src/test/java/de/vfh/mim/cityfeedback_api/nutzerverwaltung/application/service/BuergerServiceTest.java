@@ -45,6 +45,11 @@ class BuergerServiceTest {
         public boolean existsByEmail(Email email) {
             return buergerList.stream().anyMatch(b -> b.getEmail().equals(email));
         }
+
+        @Override
+        public Optional<Buerger> findByEmail(Email email) {
+            return buergerList.stream().filter(b -> b.getEmail().equals(email)).findFirst();
+        }
     }
 
     private RepositoryImSpeicher repository;

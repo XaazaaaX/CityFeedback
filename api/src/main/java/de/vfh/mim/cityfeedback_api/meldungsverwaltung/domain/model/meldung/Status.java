@@ -5,8 +5,8 @@ package de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung;
  * <p>
  * Erlaubte Übergänge:
  * <pre>
- *   EINGEREICHT → IN_BEARBEITUNG → KOMMENTIERT → ERLEDIGT
- *                                              → ABGELEHNT
+ *   EINGEREICHT → IN_BEARBEITUNG → KOMMENTIERT → ERLEDIGT | ABGELEHNT
+ *                   IN_BEARBEITUNG → EINGEREICHT
  * </pre>
  * Ein erneuter Statuswechsel aus {@code ERLEDIGT} oder {@code ABGELEHNT}
  * ist nicht vorgesehen. Aus {@code KOMMENTIERT} darf erneut kommentiert
@@ -26,7 +26,7 @@ public enum Status {
     public boolean kannWechselnNach(Status ziel) {
         return switch (this) {
             case EINGEREICHT -> ziel == IN_BEARBEITUNG;
-            case IN_BEARBEITUNG -> ziel == KOMMENTIERT;
+            case IN_BEARBEITUNG -> ziel == EINGEREICHT || ziel == KOMMENTIERT;
             case KOMMENTIERT -> ziel == ERLEDIGT || ziel == ABGELEHNT || ziel == KOMMENTIERT;
             case ERLEDIGT, ABGELEHNT -> false;
         };

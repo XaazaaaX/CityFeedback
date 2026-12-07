@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "test": "ng test",
     "watch": "ng build --watch --configuration development"
   },
   "private": true,
@@ -15,6 +16,7 @@
     "@angular/forms": "^22.2.0-next",
     "@angular/platform-browser": "^22.2.0-next",
     "@angular/router": "^22.2.0-next",
+    "jsdom": "^31.0.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.16.0"
@@ -23,6 +25,8 @@
     "@angular/build": "^22.2.0-next",
     "@angular/cli": "^22.2.0-next",
     "@angular/compiler-cli": "^22.2.0-next",
-    "typescript": "~6.0.3"
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

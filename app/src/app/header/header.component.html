@@ -1,7 +1,15 @@
 <header class="site-header">
   <a class="brand" routerLink="/">CityFeedback</a>
   <nav class="header-actions" aria-label="Hauptnavigation">
-    <a class="button button-secondary" routerLink="/dashboard">Login</a>
-    <a class="button button-primary" routerLink="/registration">Registrieren</a>
+    @if (currentUser(); as user) {
+      @if (user.rolle === 'BUERGER') {
+        <app-notification-bell></app-notification-bell>
+      }
+      <button class="button button-primary" routerLink="/dashboard">Dashboard</button>
+      <button class="button button-secondary" type="button" (click)="logout()">Logout</button>
+    } @else {
+      <a class="button button-secondary" routerLink="/login">Login</a>
+      <a class="button button-primary" routerLink="/registration">Registrieren</a>
+    }
   </nav>
 </header>

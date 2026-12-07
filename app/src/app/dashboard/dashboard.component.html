@@ -1,5 +1,404 @@
 <main class="page-content dashboard">
-  <button class="button button-primary create-report" type="button">
-    Neue Meldung erstellen
-  </button>
+  @if (istBuerger) {
+    <button
+      class="button button-primary create-report"
+      type="button"
+      (click)="formularAnzeigen = true"
+    >
+      Neue Meldung erstellen
+    </button>
+
+    @if (formularAnzeigen) {
+      <div
+        class="report-detail-backdrop"
+        (click)="schliesseFormular()"
+        (keydown.escape)="schliesseFormular()"
+      >
+        <section
+          class="report-detail-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="report-form-heading"
+          (click)="$event.stopPropagation()"
+        >
+          <header class="report-detail-header">
+            <h2 id="report-form-heading">Neue Meldung erstellen</h2>
+            <button
+              class="button button-secondary report-detail-close"
+              type="button"
+              aria-label="Formular schließen"
+              (click)="schliesseFormular()"
+            >
+              Schließen
+            </button>
+          </header>
+
+          <div class="report-detail-body">
+            <form #meldungForm="ngForm" (ngSubmit)="reicheMeldungEin(meldungForm)" novalidate>
+              @if (formErrorMessage) {
+                <p class="field-error" role="alert">{{ formErrorMessage }}</p>
+              }
+              <div class="form-field">
+                <label for="category">Kategorie</label>
+                <select
+                  id="category"
+                  name="category"
+                  [(ngModel)]="kategorie"
+                  #categoryInput="ngModel"
+                  required
+                >
+                  <option value="" disabled>Bitte wählen</option>
+                  @for (option of kategorien; track option.wert) {
+                    <option [value]="option.wert">{{ option.label }}</option>
+                  }
+                </select>
+                @if (submitted && categoryInput.hasError('required')) {
+                  <p class="field-error">Bitte wählen Sie eine Kategorie.</p>
+                }
+              </div>
+
+              <div class="form-field">
+                <label for="subject">Betreff</label>
+                <input
+                  id="subject"
+                  name="subject"
+                  type="text"
+                  [maxlength]="maxBetreffLaenge"
+                  [(ngModel)]="betreff"
+                  #subjectInput="ngModel"
+                  required
+                />
+                @if (submitted && subjectInput.hasError('maxlength')) {
+                  <p class="field-error">Der Betreff darf höchstens 100 Zeichen enthalten.</p>
+                }
+                @if (submitted && (subjectInput.hasError('required') || !betreff.trim())) {
+                  <p class="field-error">Bitte geben Sie einen Betreff ein.</p>
+                }
+              </div>
+
+              <div class="form-field">
+                <label for="report-text">Text der Meldung</label>
+                <textarea
+                  id="report-text"
+                  name="reportText"
+                  rows="5"
+                  [(ngModel)]="text"
+                  #textInput="ngModel"
+                  required
+                ></textarea>
+                @if (submitted && (textInput.hasError('required') || !text.trim())) {
+                  <p class="field-error">Bitte geben Sie den Text der Meldung ein.</p>
+                }
+              </div>
+
+              <div class="form-actions">
+                <button class="button button-primary" type="submit" [disabled]="isSubmitting">
+                  Bestätigen
+                </button>
+                <button class="button button-secondary" type="button" (click)="schliesseFormular()">
+                  Abbrechen
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    }
+
+    @if (successMessage) {
+      <p class="form-status" role="status">{{ successMessage }}</p>
+    }
+
+    <section class="report-section" aria-labelledby="own-reports-heading">
+      <h2 id="own-reports-heading">Meine Meldungen</h2>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (eigeneMeldungen.length === 0) {
+        <p>Sie haben noch keine Meldungen erstellt.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of eigeneMeldungen; track meldung.id) {
+            <li>
+              <button
+                class="report-card"
+                type="button"
+                [attr.aria-label]="'Meldung anzeigen: ' + meldung.betreff"
+                (click)="oeffneMeldung(meldung)"
+              >
+                <h2 class="report-card-title">{{ meldung.betreff }}</h2>
+                <span class="report-card-description">{{ zeigeBeschreibung(meldung.text) }}</span>
+                <span class="report-card-status">{{ meldung.kategorie }} · {{ meldung.status }}</span>
+                <span class="report-card-footer">
+                  <span>{{ meldung.kommentare?.length ?? 0 }} Kommentare</span>
+                  <time [attr.datetime]="meldung.erstellZeitpunkt">
+                    {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+                  </time>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (istBearbeiter) {
+    <section class="report-section assigned-section" aria-labelledby="assigned-heading">
+      <h1 id="assigned-heading">Mir zugewiesene Meldungen</h1>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (zugeordneteMeldungen.length === 0) {
+        <p>Es sind Ihnen keine Meldungen zugewiesen.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of zugeordneteMeldungen; track meldung.id) {
+            <li>
+              <button
+                class="report-card"
+                type="button"
+                [attr.aria-label]="'Meldung anzeigen: ' + meldung.betreff"
+                (click)="oeffneMeldung(meldung)"
+              >
+                <h2 class="report-card-title">{{ meldung.betreff }}</h2>
+                <span class="report-card-description">{{ zeigeBeschreibung(meldung.text) }}</span>
+                <span class="report-card-status">{{ meldung.kategorie }} · {{ meldung.status }}</span>
+                <span class="report-card-footer">
+                  <span>{{ meldung.kommentare?.length ?? 0 }} Kommentare</span>
+                  <time [attr.datetime]="meldung.erstellZeitpunkt">
+                    {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+                  </time>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="report-section unassigned-section" aria-labelledby="unassigned-heading">
+      <div class="unassigned-section-heading">
+        <h1 id="unassigned-heading">Nicht zugewiesene Meldungen</h1>
+        <span
+          class="open-report-count"
+          [attr.aria-label]="'Anzahl offener Meldungen: ' + offeneMeldungen.length"
+        >
+          {{ offeneMeldungen.length }} Offen
+        </span>
+      </div>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (offeneMeldungen.length === 0) {
+        <p>Es gibt keine nicht zugewiesenen Meldungen.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of offeneMeldungen; track meldung.id) {
+            <li>
+              <button
+                class="report-card"
+                type="button"
+                [attr.aria-label]="'Meldung anzeigen: ' + meldung.betreff"
+                (click)="oeffneMeldung(meldung)"
+              >
+                <h2 class="report-card-title">{{ meldung.betreff }}</h2>
+                <span class="report-card-description">{{ zeigeBeschreibung(meldung.text) }}</span>
+                <span class="report-card-status">{{ meldung.kategorie }} · {{ meldung.status }}</span>
+                <span class="report-card-footer">
+                  <span>{{ meldung.kommentare?.length ?? 0 }} Kommentare</span>
+                  <time [attr.datetime]="meldung.erstellZeitpunkt">
+                    {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+                  </time>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+    <section class="report-section bearbeitet-section" aria-labelledby="completed-reports-heading">
+      <h1 id="completed-reports-heading">Abgeschlossene Meldungen</h1>
+      @if (isLoading) {
+        <p role="status">Meldungen werden geladen …</p>
+      } @else if (abgeschlosseneMeldungen.length === 0) {
+        <p>Sie haben noch keine Meldungen abgeschlossen.</p>
+      } @else {
+        <ul class="report-list">
+          @for (meldung of abgeschlosseneMeldungen; track meldung.id) {
+            <li>
+              <button
+                class="report-card"
+                type="button"
+                [attr.aria-label]="'Meldung anzeigen: ' + meldung.betreff"
+                (click)="oeffneMeldung(meldung)"
+              >
+                <h2 class="report-card-title">{{ meldung.betreff }}</h2>
+                <span class="report-card-description">{{ zeigeBeschreibung(meldung.text) }}</span>
+                <span class="report-card-status">{{ meldung.kategorie }} · {{ meldung.status }}</span>
+                <span class="report-card-footer">
+                  <span>{{ meldung.kommentare?.length ?? 0 }} Kommentare</span>
+                  <time [attr.datetime]="meldung.erstellZeitpunkt">
+                    {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+                  </time>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (errorMessage) {
+    <p class="field-error" role="alert">{{ errorMessage }}</p>
+  }
+
+  @if (ausgewaehlteMeldung; as meldung) {
+    <div class="report-detail-backdrop" (click)="schliesseMeldung()" (keydown.escape)="schliesseMeldung()">
+      <section
+        class="report-detail-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-detail-heading"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="report-detail-header">
+          <div>
+            <p class="report-detail-tags">
+              <span>{{ meldung.kategorie }}</span>
+              <span>{{ meldung.status }}</span>
+            </p>
+            <h2 id="report-detail-heading">{{ meldung.betreff }}</h2>
+            <p class="report-detail-meta">
+              <time [attr.datetime]="meldung.erstellZeitpunkt">
+                {{ meldung.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+              </time>
+            </p>
+          </div>
+          <div class="report-detail-actions">
+            <button
+              class="button button-secondary report-detail-close"
+              type="button"
+              aria-label="Meldung schließen"
+              (click)="schliesseMeldung()"
+            >
+              X
+            </button>
+            @if (istBearbeiter && meldung.bearbeiterId === null) {
+              <button
+                class="button assignment-toggle"
+                type="button"
+                [disabled]="isAssigning"
+                (click)="weiseMeldungMirZu()"
+              >
+                {{ isAssigning ? 'Wird zugewiesen …' : 'Mir zuweisen' }}
+              </button>
+            } @else if (kannZuordnungFreigeben) {
+              <button
+                class="button assignment-toggle"
+                type="button"
+                [disabled]="isAssigning"
+                (click)="hebeZuordnungAuf()"
+              >
+                <span class="assignment-toggle-current">
+                  {{ isAssigning ? 'Wird freigegeben …' : 'Dir zugewiesen' }}
+                </span>
+                <span class="assignment-toggle-release">Zuweisung freigeben</span>
+              </button>
+            }
+          </div>
+        </header>
+
+        <div class="report-detail-body">
+          <section class="report-detail-section" aria-labelledby="description-heading">
+            <p class="report-full-description">{{ meldung.text }}</p>
+          </section>
+
+          <section class="report-detail-section" aria-labelledby="comments-heading">
+            <h3 id="comments-heading">
+              Kommentare <span>({{ meldung.kommentare?.length ?? 0 }})</span>
+            </h3>
+            @if (meldung.kommentare?.length) {
+              <ul class="comment-list">
+                @for (kommentar of meldung.kommentare ?? []; track $index) {
+                  <li class="comment-card">
+                    <div class="comment-card-header">
+                      <strong>{{ kommentar.betreff }}</strong>
+                      <time [attr.datetime]="kommentar.erstellZeitpunkt">
+                        {{ kommentar.erstellZeitpunkt | date: "dd.MM.yyyy, HH:mm 'Uhr'" }}
+                      </time>
+                    </div>
+                    <p class="comment-text">{{ kommentar.text }}</p>
+                    <p class="comment-author">Bearbeiter</p> <!-- ToDo: Name des Autors ergänzen -->
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="empty-comments">Bisher wurden noch keine Kommentare hinterlassen.</p>
+            }
+          </section>
+
+          @if (kannKommentarSchreiben) {
+            <form
+              class="comment-form"
+              #kommentarForm="ngForm"
+              (ngSubmit)="reicheKommentarEin(kommentarForm)"
+              novalidate
+            >
+              <h3>Kommentar hinzufügen</h3>
+              <div class="form-field">
+                <label for="comment-subject">Betreff</label>
+                <input
+                  id="comment-subject"
+                  name="commentSubject"
+                  type="text"
+                  maxlength="255"
+                  [(ngModel)]="kommentarBetreff"
+                  required
+                />
+              </div>
+              <div class="form-field">
+                <label for="comment-text">Kommentar</label>
+                <textarea
+                  id="comment-text"
+                  name="commentText"
+                  rows="4"
+                  [(ngModel)]="kommentarText"
+                  required
+                ></textarea>
+              </div>
+              <div class="form-actions">
+                <button class="button button-primary" type="submit" [disabled]="isCommenting || isChangingStatus">
+                  {{ isCommenting ? 'Wird gesendet …' : 'Kommentar absenden' }}
+                </button>
+                @if (kannStatusAendern) {
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    [disabled]="isChangingStatus || isCommenting"
+                    (click)="aendereStatus('ABGELEHNT')"
+                  >
+                    {{ isChangingStatus ? 'Wird gespeichert …' : 'Ablehnen' }}
+                  </button>
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    [disabled]="isChangingStatus || isCommenting"
+                    (click)="aendereStatus('ERLEDIGT')"
+                  >
+                    {{ isChangingStatus ? 'Wird gespeichert …' : 'Bearbeitung abschließen' }}
+                  </button>
+                }
+              </div>
+            </form>
+          }
+
+          @if (detailSuccessMessage) {
+            <p class="form-status" role="status">{{ detailSuccessMessage }}</p>
+          }
+          @if (detailErrorMessage) {
+            <p class="field-error" role="alert">{{ detailErrorMessage }}</p>
+          }
+        </div>
+      </section>
+    </div>
+  }
 </main>

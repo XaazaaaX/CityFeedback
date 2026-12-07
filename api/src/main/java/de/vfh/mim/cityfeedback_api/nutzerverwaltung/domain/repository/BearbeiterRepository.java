@@ -26,4 +26,6 @@ public interface BearbeiterRepository {
     List<Bearbeiter> findAll();
 
     boolean existsByEmail(Email email);
+
+    Optional<Bearbeiter> findByEmail(Email email);
 }

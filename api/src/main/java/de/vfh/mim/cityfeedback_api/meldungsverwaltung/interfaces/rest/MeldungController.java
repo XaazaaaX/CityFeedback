@@ -16,6 +16,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,6 +37,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/meldungen")
+@CrossOrigin(origins = "http://localhost:4200")
 @Tag(name = "Meldungen", description = "Verwaltung der Meldungen (Meldungsverwaltung)")
 public class MeldungController {
 
@@ -99,6 +102,17 @@ public class MeldungController {
             @PathVariable UUID id,
             @Valid @RequestBody BearbeiterZuweisenDto eingabe) {
         return MeldungAusgabeDto.von(service.weiseBearbeiterZu(eingabe.alsCommand(id)));
+    }
+
+    @DeleteMapping("/{id}/bearbeiter")
+    @Operation(summary = "Bearbeiterzuordnung aufheben")
+    @ApiResponse(responseCode = "200", description = "Bearbeiterzuordnung aufgehoben")
+    @ApiResponse(responseCode = "404", description = "Meldung nicht gefunden",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Zuordnung kann nicht aufgehoben werden",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public MeldungAusgabeDto hebeBearbeiterZuordnungAuf(@PathVariable UUID id) {
+        return MeldungAusgabeDto.von(service.hebeBearbeiterZuordnungAuf(id));
     }
 
     @PostMapping("/{id}/kommentare")

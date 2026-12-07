@@ -38,3 +38,16 @@ CREATE TABLE IF NOT EXISTS meldung_kommentare (
     erstell_zeitpunkt TIMESTAMP    NOT NULL,
     CONSTRAINT fk_kommentare_meldung FOREIGN KEY (meldung_id) REFERENCES meldung(id) ON DELETE CASCADE
 );
+
+-- Benachrichtigung: Nachrichten an Bürger zu ihren Meldungen
+-- Bürger und Meldung werden nur über ihre UUID referenziert (kein Fremdschlüssel über Kontextgrenzen).
+CREATE TABLE IF NOT EXISTS benachrichtigung (
+    id            UUID          NOT NULL PRIMARY KEY,
+    empfaenger_id UUID          NOT NULL,
+    meldung_id    UUID          NOT NULL,
+    art           VARCHAR(50)   NOT NULL,
+    betreff       VARCHAR(255)  NOT NULL,
+    text          VARCHAR(2000) NOT NULL,
+    erstellt_am   TIMESTAMP     NOT NULL,
+    gelesen       BOOLEAN       NOT NULL
+);

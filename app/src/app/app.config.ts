@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { HomeComponent } from './home/home.component';
+import { LoginComponent } from './login/login.component';
 import { RegistrationComponent } from './registration/registration.component';
 
 export const appConfig: ApplicationConfig = {
@@ -12,6 +13,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter([
       { path: '', component: HomeComponent },
       { path: 'dashboard', component: DashboardComponent },
+      { path: 'login', component: LoginComponent },
       { path: 'registration', component: RegistrationComponent },
       { path: '**', redirectTo: '' }
     ])

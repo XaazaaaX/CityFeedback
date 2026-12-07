@@ -45,4 +45,9 @@ public class JpaBearbeiterRepository implements BearbeiterRepository {
     public boolean existsByEmail(Email email) {
         return jpaRepository.existsByEmail(email.value());
     }
+
+    @Override
+    public Optional<Bearbeiter> findByEmail(Email email) {
+        return jpaRepository.findByEmail(email.value()).map(BearbeiterMapper::toDomain);
+    }
 }

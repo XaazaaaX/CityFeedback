@@ -43,4 +43,4 @@ node_modules/
 
 ### Angular ###
 .angular
-
+app/coverage/

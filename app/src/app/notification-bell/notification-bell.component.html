@@ -1,0 +1,73 @@
+<div class="bell">
+  <button
+    class="bell-button"
+    type="button"
+    aria-haspopup="true"
+    aria-controls="benachrichtigungen-panel"
+    [attr.aria-expanded]="offen()"
+    [attr.aria-label]="glockenLabel()"
+    (click)="umschalten()"
+  >
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path
+        d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"
+        fill="currentColor"
+      />
+    </svg>
+    @if (anzahlUngelesen() > 0) {
+      <span class="bell-badge" aria-hidden="true">{{ badgeText() }}</span>
+    }
+  </button>
+
+  @if (offen()) {
+    <section id="benachrichtigungen-panel" class="bell-panel" aria-labelledby="benachrichtigungen-heading">
+      <header class="bell-panel-header">
+        <h2 id="benachrichtigungen-heading">Benachrichtigungen</h2>
+        @if (anzahlUngelesen() > 0) {
+          <button class="link-button" type="button" (click)="markiereAlleAlsGelesen()">
+            Alle als gelesen markieren
+          </button>
+        }
+      </header>
+
+      @if (fehler()) {
+        <p class="bell-hint bell-error" role="alert">{{ fehler() }}</p>
+      }
+
+      @if (isLoading() && benachrichtigungen().length === 0) {
+        <p class="bell-hint" role="status">Benachrichtigungen werden geladen …</p>
+      } @else if (benachrichtigungen().length === 0) {
+        <p class="bell-hint">Keine Benachrichtigungen vorhanden.</p>
+      } @else {
+        <ul class="bell-list">
+          @for (benachrichtigung of benachrichtigungen(); track benachrichtigung.id) {
+            <li [class.unread]="!benachrichtigung.gelesen">
+              <button class="bell-item" type="button" (click)="oeffne(benachrichtigung)">
+                <span class="bell-item-meta">
+                  <span class="bell-tag">{{ artLabel(benachrichtigung.art) }}</span>
+                  <time [attr.datetime]="benachrichtigung.erstelltAm">
+                    {{ benachrichtigung.erstelltAm | date: 'dd.MM.yyyy, HH:mm' }}
+                  </time>
+                </span>
+                <strong>{{ benachrichtigung.betreff }}</strong>
+                <span class="bell-text">{{ benachrichtigung.text }}</span>
+                @if (!benachrichtigung.gelesen) {
+                  <span class="visually-hidden">(ungelesen)</span>
+                }
+              </button>
+              @if (!benachrichtigung.gelesen) {
+                <button
+                  class="link-button mark-read"
+                  type="button"
+                  (click)="markiereAlsGelesen(benachrichtigung, $event)"
+                >
+                  Als gelesen markieren
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

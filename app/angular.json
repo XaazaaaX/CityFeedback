@@ -82,6 +82,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.js"
+          },
           "configurations": {
             "production": {
               "buildTarget": "first-app:build:production"
@@ -92,10 +95,21 @@
           },
           "defaultConfiguration": "development"
         },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "coverage": true,
+            "runner": "vitest",
+            "tsConfig": "tsconfig.spec.json"
+          }
+        },
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n"
         }
       }
     }
+  },
+  "cli": {
+    "analytics": false
   }
 }

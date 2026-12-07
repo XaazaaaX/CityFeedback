@@ -1,0 +1,139 @@
+.bell {
+  position: relative;
+}
+
+.bell-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: #343b50;
+  background: #fff;
+  border: 1px solid #d9dce6;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bell-button:hover {
+  background: #f6f7fb;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  padding: 0 5px;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  background: #c62f2a;
+  border-radius: 10px;
+}
+
+.bell-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(380px, 92vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(23 32 51 / 14%);
+}
+
+.bell-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #e8eaf0;
+}
+
+.bell-panel-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.link-button {
+  padding: 0;
+  color: #266cb7;
+  font: inherit;
+  font-size: 0.85rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.bell-hint {
+  margin: 0;
+  padding: 1rem;
+  color: #5b6378;
+}
+
+.bell-error {
+  color: #a12622;
+}
+
+.bell-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bell-list li {
+  border-bottom: 1px solid #f0f1f5;
+}
+
+.bell-list li.unread {
+  background: #eef4fb;
+  box-shadow: inset 3px 0 #266cb7;
+}
+
+.bell-item {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.8rem 1rem 0.4rem;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.bell-item-meta {
+  display: flex;
+  justify-content: space-between;
+  color: #5b6378;
+  font-size: 0.78rem;
+}
+
+.bell-tag {
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.bell-text {
+  font-size: 0.88rem;
+}
+
+.mark-read {
+  margin: 0 1rem 0.6rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

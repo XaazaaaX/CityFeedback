@@ -26,4 +26,6 @@ public interface BuergerRepository {
     List<Buerger> findAll();
 
     boolean existsByEmail(Email email);
+
+    Optional<Buerger> findByEmail(Email email);
 }

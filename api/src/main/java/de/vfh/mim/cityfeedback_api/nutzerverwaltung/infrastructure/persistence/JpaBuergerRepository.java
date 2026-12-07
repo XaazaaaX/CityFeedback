@@ -45,4 +45,9 @@ public class JpaBuergerRepository implements BuergerRepository {
     public boolean existsByEmail(Email email) {
         return jpaRepository.existsByEmail(email.value());
     }
+
+    @Override
+    public Optional<Buerger> findByEmail(Email email) {
+        return jpaRepository.findByEmail(email.value()).map(BuergerMapper::toDomain);
+    }
 }

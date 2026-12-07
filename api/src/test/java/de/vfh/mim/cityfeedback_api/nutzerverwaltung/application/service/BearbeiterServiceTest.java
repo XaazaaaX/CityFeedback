@@ -46,6 +46,11 @@ class BearbeiterServiceTest {
         public boolean existsByEmail(Email email) {
             return bearbeiter.stream().anyMatch(b -> b.getEmail().equals(email));
         }
+
+        @Override
+        public Optional<Bearbeiter> findByEmail(Email email) {
+            return bearbeiter.stream().filter(b -> b.getEmail().equals(email)).findFirst();
+        }
     }
 
     private RepositoryImSpeicher repository;
