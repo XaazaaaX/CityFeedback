@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { NotificationBellComponent } from '../notification-bell/notification-bell.component';
 import { SessionService } from '../session.service';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, NotificationBellComponent],
   templateUrl: './header.component.html',
   styleUrl: './header.component.css'
 })
