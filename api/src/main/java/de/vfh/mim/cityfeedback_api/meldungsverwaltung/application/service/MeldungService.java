@@ -9,6 +9,7 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldu
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Status;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository.MeldungRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,15 +21,21 @@ import java.util.UUID;
  * <p>
  * Steuert die Anwendungsfälle Einreichen, Bearbeiter-Zuweisung, Kommentieren
  * und Statuswechsel.
+ * <p>
+ * Nach dem Speichern werden die Domain Events der Meldung veröffentlicht.
+ * Empfänger wie die Benachrichtigung reagieren erst, wenn die Transaktion
+ * erfolgreich abgeschlossen ist ({@code @TransactionalEventListener}).
  */
 @Service
 @Transactional
 public class MeldungService {
 
     private final MeldungRepository repository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public MeldungService(MeldungRepository repository) {
+    public MeldungService(MeldungRepository repository, ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -52,14 +59,14 @@ public class MeldungService {
                 command.kategorie(),
                 command.betreff(),
                 command.text());
-        repository.save(meldung);
+        speichereUndVeroeffentliche(meldung);
         return meldung;
     }
 
     public Meldung weiseBearbeiterZu(WeiseBearbeiterZuCommand command) {
         Meldung meldung = ladeMeldungBeiId(command.meldungId());
         meldung.bearbeiterZuweisen(command.bearbeiterId());
-        repository.save(meldung);
+        speichereUndVeroeffentliche(meldung);
         return meldung;
     }
 
@@ -73,7 +80,7 @@ public class MeldungService {
     public Meldung fuegeKommentarHinzu(FuegeKommentarHinzuCommand command) {
         Meldung meldung = ladeMeldungBeiId(command.meldungId());
         meldung.kommentieren(command.bearbeiterId(), command.betreff(), command.text());
-        repository.save(meldung);
+        speichereUndVeroeffentliche(meldung);
         return meldung;
     }
 
@@ -87,8 +94,13 @@ public class MeldungService {
             throw new IllegalArgumentException("Direkte Statusänderung auf " + command.neuerStatus()
                     + " ist nicht vorgesehen. Bitte entsprechende Fachmethode nutzen.");
         }
-        repository.save(meldung);
+        speichereUndVeroeffentliche(meldung);
         return meldung;
+    }
+
+    private void speichereUndVeroeffentliche(Meldung meldung) {
+        repository.save(meldung);
+        meldung.entnehmeDomainEvents().forEach(eventPublisher::publishEvent);
     }
 
     private Meldung ladeMeldungBeiId(UUID id) {

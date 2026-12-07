@@ -62,7 +62,7 @@ class MeldungServiceTest {
     @BeforeEach
     void setUp() {
         repository = new RepositoryImSpeicher();
-        service = new MeldungService(repository);
+        service = new MeldungService(repository, event -> { });
         basisMeldung = service.reicheMeldungEin(new ReicheMeldungEinCommand(
                 MELDER_1, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule"));
     }

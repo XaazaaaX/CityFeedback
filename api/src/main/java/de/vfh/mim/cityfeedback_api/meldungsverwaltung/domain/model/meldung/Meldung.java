@@ -1,11 +1,16 @@
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungEingereicht;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungEvent;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungKommentiert;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungStatusGeaendert;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
 
 /**
@@ -22,6 +27,11 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
  * <p>
  * Kommentare sind Value Objects innerhalb dieses Aggregats und werden über
  * die Meldung verwaltet. Nur Bearbeiter dürfen kommentieren.
+ * <p>
+ * <b>Domain Events:</b> Fachlich relevante Änderungen (Einreichen, Statuswechsel,
+ * Kommentar) werden als {@link MeldungEvent} gesammelt. Der Anwendungsservice
+ * entnimmt sie nach dem Speichern mit {@link #entnehmeDomainEvents()} und
+ * veröffentlicht sie. Beim Rekonstruieren aus der Datenbank entstehen keine Events.
  */
 public class Meldung {
 
@@ -32,6 +42,7 @@ public class Meldung {
     private final UUID melderId;
     private UUID bearbeiterId;
     private final List<Kommentar> kommentare;
+    private final List<MeldungEvent> domainEvents = new ArrayList<>();
 
     private Meldung(Id id, MeldungInhalt inhalt, Kategorie kategorie, Status status,
             UUID melderId, UUID bearbeiterId, List<Kommentar> kommentare) {
@@ -62,8 +73,11 @@ public class Meldung {
         Objects.requireNonNull(melderId, "MelderId darf nicht null sein.");
         Objects.requireNonNull(kategorie, "Kategorie darf nicht null sein.");
         MeldungInhalt inhalt = MeldungInhalt.of(betreff, text);
-        return new Meldung(Id.neu(), inhalt, kategorie, Status.EINGEREICHT,
+        Meldung meldung = new Meldung(Id.neu(), inhalt, kategorie, Status.EINGEREICHT,
                 melderId, null, new ArrayList<>());
+        meldung.domainEvents.add(new MeldungEingereicht(meldung.id.value(), melderId,
+                inhalt.betreff(), kategorie.name(), LocalDateTime.now()));
+        return meldung;
     }
 
     /**
@@ -87,14 +101,19 @@ public class Meldung {
      */
     public void bearbeiterZuweisen(UUID bearbeiterId) {
         Objects.requireNonNull(bearbeiterId, "BearbeiterId darf nicht null sein.");
+        Status alterStatus = null;
         if (status == Status.KOMMENTIERT) {
             if (this.bearbeiterId != null) {
                 throw new IllegalStateException("Meldung ist bereits einem Bearbeiter zugeordnet.");
             }
         } else {
-            wechsleStatus(Status.IN_BEARBEITUNG);
+            alterStatus = wechsleStatus(Status.IN_BEARBEITUNG);
         }
         this.bearbeiterId = bearbeiterId;
+        // Event nur bei echtem Statuswechsel (nicht beim erneuten Zuweisen einer kommentierten Meldung)
+        if (alterStatus != null) {
+            registriereStatuswechsel(alterStatus);
+        }
     }
 
     /**
@@ -128,6 +147,9 @@ public class Meldung {
         wechsleStatus(Status.KOMMENTIERT);
         Kommentar kommentar = Kommentar.of(erstellerId, betreff, text);
         this.kommentare.add(kommentar);
+        // bewusst nur ein Event (kein zusätzliches MeldungStatusGeaendert), siehe MeldungKommentiert
+        domainEvents.add(new MeldungKommentiert(id.value(), melderId, inhalt.betreff(),
+                kommentar.betreff(), erstellerId, kommentar.erstellZeitpunkt()));
     }
 
     /**
@@ -136,7 +158,7 @@ public class Meldung {
      * @throws IllegalStateException wenn der Status den Wechsel nicht erlaubt
      */
     public void erledigen() {
-        wechsleStatus(Status.ERLEDIGT);
+        registriereStatuswechsel(wechsleStatus(Status.ERLEDIGT));
     }
 
     /**
@@ -145,15 +167,39 @@ public class Meldung {
      * @throws IllegalStateException wenn der Status den Wechsel nicht erlaubt
      */
     public void ablehnen() {
-        wechsleStatus(Status.ABGELEHNT);
+        registriereStatuswechsel(wechsleStatus(Status.ABGELEHNT));
     }
 
-    private void wechsleStatus(Status neuerStatus) {
+    /**
+     * Wechselt den Status, falls erlaubt.
+     *
+     * @return der bisherige Status
+     */
+    private Status wechsleStatus(Status neuerStatus) {
         if (!this.status.kannWechselnNach(neuerStatus)) {
             throw new IllegalStateException(
                     "Statuswechsel von " + this.status + " nach " + neuerStatus + " ist nicht erlaubt.");
         }
+        Status alterStatus = this.status;
         this.status = neuerStatus;
+        return alterStatus;
+    }
+
+    private void registriereStatuswechsel(Status alterStatus) {
+        domainEvents.add(new MeldungStatusGeaendert(id.value(), melderId, inhalt.betreff(),
+                alterStatus.name(), status.name(), LocalDateTime.now()));
+    }
+
+    // --- Domain Events ------------------------------------------------------
+
+    /**
+     * Gibt alle seit dem letzten Aufruf gesammelten Domain Events zurück und leert die Liste.
+     * Wird vom Anwendungsservice nach dem Speichern aufgerufen.
+     */
+    public List<MeldungEvent> entnehmeDomainEvents() {
+        List<MeldungEvent> events = List.copyOf(domainEvents);
+        domainEvents.clear();
+        return events;
     }
 
     // --- Getter -------------------------------------------------------------
