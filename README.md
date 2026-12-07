@@ -24,6 +24,10 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Entitäten und Aggregates definieren (Detail pro Context)](#entitäten-und-aggregates-definieren-detail-pro-context)
   - [Domain Services und Repositories](#domain-services-und-repositories)
   - [Implementierungsstrategie](#implementierungsstrategie)
+- [Übung 6: Domain Events, Benachrichtigungen und AOP](#übung-6-domain-events-benachrichtigungen-und-aop)
+  - [Domain Events und Benachrichtigungen](#domain-events-und-benachrichtigungen)
+  - [AOP-Analyse](#aop-analyse)
+  - [AOP-Integration: Logging-Aspekt](#aop-integration-logging-aspekt)
 
 
 # Übung 1: Einführung in Git
@@ -595,10 +599,14 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 │   └── interfaces/
 │       └── rest/                    BearbeiterController, ExceptionHandler, dto/ (Request/Response)
 │
-├── meldungsverwaltung/              Bounded Context (Core), noch leer
-│   └── domain/
-└── benachrichtigung/                Bounded Context (Supporting), noch leer
-    └── domain/
+├── meldungsverwaltung/              Bounded Context (Core)
+│   └── domain/event/                Domain Events (veröffentlichte Sprache für andere Kontexte)
+└── benachrichtigung/                Bounded Context (Supporting)
+    ├── domain/                      Benachrichtigung, Nachricht, NachrichtenVorlagen, Repository
+    ├── application/policy/          BenachrichtigungPolicy (reagiert auf Domain Events)
+    ├── application/service/         BenachrichtigungService
+    ├── infrastructure/logging/      BenachrichtigungLoggingAspect (AOP)
+    └── interfaces/rest/             BenachrichtigungController
 ```
 
 **Abhängigkeitsregeln** (geprüft durch `ArchitekturTest`):
@@ -609,8 +617,84 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 | `application` | `domain`, Spring (Transaktionen) | `infrastructure`, `interfaces`, Swagger, Bean Validation |
 | `infrastructure` | `domain`, `application`, Spring, JPA | `interfaces` |
 | `interfaces` | `application`, `domain`, Spring Web, Swagger | – |
-| Bounded Contexts | – | Klassen anderer Bounded Contexts (nur Ids als Werte) |
+| Bounded Contexts | nur die Domain Events der Meldungsverwaltung (`meldungsverwaltung.domain.event`) | alle übrigen Klassen anderer Bounded Contexts (nur Ids als Werte) |
 
 **Ids:** Jeder Bounded Context hat eine eigene, zentrale `Id`-Klasse für alle seine Aggregate (in der Nutzerverwaltung `nutzerverwaltung.domain.model.shared.Id`). Sie ist eine UUID und wird von der Domain beim Anlegen erzeugt (`Id.neu()`), nicht von der Datenbank. Andere Kontexte importieren diese Klasse nicht, sondern speichern nur den UUID-Wert in ihrer eigenen `Id` (z. B. die Meldung die UUID ihres Bearbeiters).
 
 **Profile:** Ohne Angabe startet die Anwendung im Profil `dev` (H2 mit Testdaten, H2-Konsole). Tests laufen im Profil `test` mit einer eigenen, leeren Datenbank.
+
+
+# Übung 6: Domain Events, Benachrichtigungen und AOP
+
+## Domain Events und Benachrichtigungen
+
+Die Meldung (Aggregate Root) sammelt bei fachlich relevanten Änderungen **Domain Events**. Sie liegen im Paket `meldungsverwaltung.domain.event` und enthalten nur einfache Werte (UUID, Text, Zeitpunkt):
+
+| Domain Event | Auslöser in der Meldung | Benachrichtigung an den Bürger |
+| :--- | :--- | :--- |
+| `MeldungEingereicht` | `erstelleMeldung(...)` | Eingangsbestätigung |
+| `MeldungStatusGeaendert` | `bearbeiterZuweisen(...)`, `erledigen()`, `ablehnen()` | neuer Status |
+| `MeldungKommentiert` | `kommentieren(...)` | neuer Kommentar |
+
+Ablauf:
+
+```mermaid
+sequenceDiagram
+  participant C as MeldungController
+  participant S as MeldungService
+  participant M as Meldung
+  participant P as BenachrichtigungPolicy
+  participant R as BenachrichtigungRepository
+  C->>S: weiseBearbeiterZu(command)
+  S->>M: bearbeiterZuweisen(id)
+  M-->>M: Event MeldungStatusGeaendert merken
+  S->>S: speichern, dann Events veröffentlichen
+  Note over S,P: Commit der Transaktion
+  S-)P: beiStatusGeaendert(event) (AFTER_COMMIT)
+  P->>R: save(Benachrichtigung)
+```
+
+**Entscheidungen:**
+
+- **Events nach dem Commit:** Die `BenachrichtigungPolicy` reagiert mit `@TransactionalEventListener` erst nach dem erfolgreichen Commit (README, Implementierungsstrategie Punkt 4). Schlägt der Anwendungsfall fehl, entsteht keine Benachrichtigung. Jede Benachrichtigung wird in einer eigenen Transaktion gespeichert.
+- **Kontextgrenze:** Die Benachrichtigung darf aus der Meldungsverwaltung nur die Domain Events verwenden (Published Language). Die Events selbst enthalten keine Typen wie `Status` oder `Meldung`. Beides prüft der `ArchitekturTest`.
+- **Kein doppeltes Event beim Kommentieren:** Der erste Kommentar ändert auch den Status auf `KOMMENTIERT`. Dafür entsteht nur `MeldungKommentiert`, damit der Bürger nicht zwei Nachrichten für denselben Vorgang erhält.
+- **Rekonstruieren erzeugt keine Events:** Beim Laden aus der Datenbank (`Meldung.rekonstruiere`) entsteht kein Event, weil Laden kein fachliches Ereignis ist.
+
+**REST-Schnittstelle:** `GET /api/benachrichtigungen?empfaengerId={uuid}`, `GET /api/benachrichtigungen/ungelesen/anzahl?empfaengerId={uuid}` und `PUT /api/benachrichtigungen/{id}/gelesen`.
+
+## AOP-Analyse
+
+**Grundlagen.** Aspektorientierte Programmierung trennt *Querschnittsbelange* (Cross-cutting Concerns) von der Fachlogik. Das sind Aufgaben wie Logging, Transaktionen oder Sicherheitsprüfungen, die viele Klassen betreffen, aber zu keiner fachlich gehören. Ein *Aspekt* bündelt einen solchen Belang an einer Stelle. *Join Points* sind die Stellen im Programmablauf, an denen ein Aspekt eingreifen kann; in Spring AOP sind das Methodenaufrufe von Spring-Beans. Ein *Pointcut* ist ein Ausdruck, der festlegt, welche Join Points gemeint sind, z. B. „alle Methoden im Paket `benachrichtigung.application`“. Ein *Advice* ist der Code, der dort ausgeführt wird: `@Before` vor dem Aufruf, `@After`/`@AfterReturning`/`@AfterThrowing` danach bzw. bei Erfolg oder Fehler und `@Around` um den Aufruf herum (z. B. für Zeitmessungen). Beim *Weaving* werden Aspekte und Fachcode verbunden. Spring macht das zur Laufzeit, indem es für betroffene Beans Proxys erzeugt; AspectJ kann auch beim Kompilieren oder Laden der Klassen weben.
+
+**Querschnittsbelange in CityFeedback.**
+
+| Belang | Wo im Projekt | Umsetzung |
+| :--- | :--- | :--- |
+| Logging / Nachvollziehbarkeit | Reaktion auf Domain Events, Anwendungsfälle | **eigener Aspekt** (siehe unten) |
+| Transaktionen | alle Anwendungsservices | bereits AOP: `@Transactional` erzeugt einen Proxy |
+| Fehler in HTTP-Antworten übersetzen | alle Controller | `@RestControllerAdvice` je Kontext (aspektähnlich, aber Spring-MVC-Mechanismus) |
+| Eingabeprüfung | REST-DTOs | Bean Validation (`@Valid`) |
+| Performance-Monitoring | Ereignisverarbeitung | im Logging-Aspekt per `@Around` (Warnung ab 500 ms) |
+| Sicherheitsprüfungen | z. B. „nur Bearbeiter dürfen kommentieren“ | potenzieller Anwendungsfall, sobald es eine Anmeldung gibt |
+
+**Wiederholende Funktionalitäten.** Ohne Aspekt stünde in jeder Methode der Policy und des Services dasselbe Muster: Aufruf loggen, Ergebnis loggen, Fehler abfangen und loggen, Zeit messen. Diese Wiederholung verdeckt die eigentliche Fachlogik und wird bei neuen Methoden leicht vergessen. Ähnlich wiederholt sich in den Exception-Handlern die Übersetzung von „nicht gefunden“ in 404; hier wäre ein gemeinsamer Handler ein nächster Schritt.
+
+## AOP-Integration: Logging-Aspekt
+
+Umgesetzt ist der `BenachrichtigungLoggingAspect` (`benachrichtigung/infrastructure/logging`) mit Spring AOP (`spring-boot-starter-aspectj`):
+
+| Pointcut | Ausdruck | Advices |
+| :--- | :--- | :--- |
+| `anwendungsschicht()` | `within(..benachrichtigung.application..*)` | `@Before`: Aufruf mit Argumenten · `@AfterThrowing`: fachliche Fehler als WARN, technische als ERROR mit Stacktrace |
+| `ereignisVerarbeitung()` | `execution(* ..benachrichtigung.application.policy.*.*(..))` | `@Around`: Dauer der Reaktion auf ein Domain Event, WARN ab 500 ms |
+| `abfragen()` | `anwendungsschicht() && !ereignisVerarbeitung()` | `@AfterReturning`: Ergebnis (Listen nur mit Anzahl) |
+
+Beispielausgabe beim Zuweisen eines Bearbeiters:
+
+```text
+INFO  BenachrichtigungLoggingAspect : Aufruf: BenachrichtigungPolicy.beiStatusGeaendert(MeldungStatusGeaendert[meldungId=…, alterStatus=EINGEREICHT, neuerStatus=IN_BEARBEITUNG, …])
+INFO  BenachrichtigungLoggingAspect : Benachrichtigung erstellt: Ereignis MeldungStatusGeaendert verarbeitet in 4 ms
+```
+
+`BenachrichtigungPolicy` und `BenachrichtigungService` enthalten dadurch keine einzige Log-Zeile. Nachrichtentexte werden nicht protokolliert (`Benachrichtigung#toString` lässt sie weg). Getestet wird der Aspekt ohne Spring mit `AspectJProxyFactory` (`BenachrichtigungLoggingAspectTest`) und im laufenden Spring-Kontext (`BenachrichtigungIntegrationTest`).
