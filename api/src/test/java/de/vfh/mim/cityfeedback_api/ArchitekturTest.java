@@ -1,10 +1,13 @@
 package de.vfh.mim.cityfeedback_api;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -53,13 +56,29 @@ class ArchitekturTest {
 
     // --- Bounded Contexts -----------------------------------------------------
 
+    /** Paket der Domain Events der Meldungsverwaltung (deren veröffentlichte Sprache). */
+    private static final String MELDUNG_EVENTS = "de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event..";
+
     /**
      * README, Punkt 5: Kontextgrenzen erhalten.
      * Jeder Kontext hat eigene Klassen (auch eine eigene Id); verwiesen wird nur über Werte.
+     * Einzige Ausnahme sind die Domain Events der Meldungsverwaltung: Sie sind die definierte
+     * Schnittstelle, auf die andere Kontexte (Benachrichtigung) reagieren dürfen.
      */
     @ArchTest
     static final ArchRule kontexteSindUnabhaengig = slices()
             .matching("de.vfh.mim.cityfeedback_api.(*)..")
             .should().notDependOnEachOther()
-            .as("Bounded Contexts (und config) importieren keine Klassen voneinander");
+            .ignoreDependency(DescribedPredicate.<JavaClass>alwaysTrue(), JavaClass.Predicates.resideInAPackage(MELDUNG_EVENTS))
+            .as("Bounded Contexts (und config) importieren keine Klassen voneinander, nur die Domain Events der Meldungsverwaltung");
+
+    /**
+     * Die Domain Events dürfen selbst nur einfache Java-Typen verwenden. Sonst würden über sie
+     * doch wieder Klassen der Meldungsverwaltung (z. B. Status) in andere Kontexte gelangen.
+     */
+    @ArchTest
+    static final ArchRule domainEventsSindEinfacheWerte = classes()
+            .that().resideInAPackage(MELDUNG_EVENTS)
+            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", MELDUNG_EVENTS)
+            .as("Domain Events der Meldungsverwaltung verwenden nur einfache Java-Typen");
 }
