@@ -44,3 +44,6 @@ node_modules/
 ### Angular ###
 .angular
 app/coverage/
+
+# Testberichte der UI (Vitest JUnit)
+app/test-results/

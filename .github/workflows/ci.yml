@@ -1,14 +1,16 @@
-# CI/CD-Pipeline für die CityFeedback-API (Maven-Projekt unter api/)
+# CI/CD-Pipeline für CityFeedback: API (Maven-Projekt unter api/) und UI (Angular-App unter app/)
 #
 #   lint    – Checkstyle über Produktiv- und Testcode
 #   build   – kompiliert, führt alle Tests aus (inkl. ArchUnit), misst die Coverage (JaCoCo)
 #             und erstellt eine Software Bill of Materials (SBOM, CycloneDX)
+#   frontend – Angular-App: Unit-Tests (Vitest) mit Coverage, Produktions-Build und SBOM (CycloneDX)
 #   release-preview – bei PRs und auf dev: semantic-release im Dry-Run, zeigt die nächste
 #             Version und die Release Notes im Job-Summary (es wird nichts veröffentlicht)
 #   release – nur auf main: semantic-release bestimmt anhand der Commit-Messages die nächste
 #             Version, erstellt Git-Tag + GitHub Release (mit Release Notes und JAR)
-#   docker  – baut das Docker-Image; auf main/dev wird es nach GHCR gepusht,
+#   docker  – baut je ein Docker-Image für API und UI; auf main/dev werden sie nach GHCR gepusht,
 #             nach einem Release zusätzlich mit der Versionsnummer getaggt
+#   docker-release-notes – nach einem Release: beide Images in den Release Notes verlinken
 name: CI/CD
 
 on:
@@ -125,6 +127,77 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  frontend:
+    name: Frontend Build & Test (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Node ${{ env.NODE_VERSION }} einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Abhängigkeiten installieren
+        id: deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Tests & Coverage (Vitest)
+        run: >
+          npx ng test --watch=false
+          --reporters=default --reporters=junit --output-file=test-results/junit.xml
+          --coverage-reporters=html --coverage-reporters=json-summary
+
+      - name: Produktions-Build
+        run: npx ng build --configuration production
+
+      # Enthält auch die reinen Build-/Test-Pakete (scope "optional");
+      # "--omit=dev" liefert bei diesem Projekt keine vollständige Liste der Laufzeit-Pakete
+      - name: SBOM erstellen (CycloneDX)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          mkdir -p sbom
+          npm sbom --sbom-format=cyclonedx > sbom/ui.cdx.json
+
+      - name: Zusammenfassung (Tests, Coverage & SBOM)
+        if: always()
+        run: python3 ../.github/scripts/ci-summary.py . ui-tests ui-sbom >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test- und Coverage-Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-reports
+          path: |
+            app/test-results/
+            app/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: SBOM hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-sbom
+          path: app/sbom/ui.cdx.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Build-Ergebnis hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: cityfeedback-ui-dist
+          path: app/dist/first-app/browser/
+          if-no-files-found: error
+          retention-days: 14
+
   release-preview:
     name: Release-Vorschau (Dry-Run)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
@@ -179,7 +252,7 @@ jobs:
   release:
     name: Release (semantic-release)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, build]
+    needs: [lint, build, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -233,19 +306,30 @@ jobs:
           fi
 
   docker:
-    name: Docker Image
-    needs: [lint, build, release]
+    name: Docker Image (${{ matrix.name }})
+    needs: [lint, build, frontend, release]
     # Läuft auch, wenn "release" übersprungen wurde (PRs, dev), aber nie nach Fehlern
     if: >-
       !cancelled()
       && needs.lint.result == 'success'
       && needs.build.result == 'success'
+      && needs.frontend.result == 'success'
       && needs.release.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write   # Docker-Abschnitt an das GitHub Release anhängen
+      contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: API
+            image: cityfeedback-api
+            context: api
+          - name: UI
+            image: cityfeedback-ui
+            context: app
     env:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
@@ -254,7 +338,7 @@ jobs:
 
       # GHCR verlangt Kleinbuchstaben (Owner heißt "XaazaaaX")
       - name: Image-Namen bestimmen
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cityfeedback-api" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_ENV"
 
       - name: Docker Buildx einrichten
         uses: docker/setup-buildx-action@v4
@@ -282,44 +366,74 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # In PRs wird das Image nur gebaut (prüft das Dockerfile), aber nicht gepusht
+      # In PRs werden die Images nur gebaut (prüft die Dockerfiles), aber nicht gepusht
       - name: Image bauen (und pushen)
-        id: build
         uses: docker/build-push-action@v7
         with:
-          context: api
+          context: ${{ matrix.context }}
           push: ${{ github.event_name != 'pull_request' }}
-          build-args: REVISION=${{ env.VERSION }}
+          # Nur die API setzt die Version beim Maven-Build
+          build-args: ${{ matrix.context == 'api' && format('REVISION={0}', env.VERSION) || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Getrennter Cache je Image, sonst überschreiben sich API und UI gegenseitig
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-      # Nach einem Release: Verweis auf das veröffentlichte Image in die Release Notes schreiben
-      - name: Docker-Image im GitHub Release verlinken
-        if: env.VERSION != '' && github.event_name != 'pull_request'
+  # Ein eigener Job statt eines Schritts in der Matrix: so bearbeiten API und UI
+  # die Release Notes nicht gleichzeitig (und überschreiben sich nicht gegenseitig)
+  docker-release-notes:
+    name: Docker-Images im Release verlinken
+    needs: [release, docker]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # Docker-Abschnitt an das GitHub Release anhängen
+      packages: read    # Digests der Images aus GHCR lesen
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - name: Bei GHCR anmelden
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker-Abschnitt an die Release Notes anhängen
         env:
           GH_TOKEN: ${{ github.token }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-          PACKAGE_URL: ${{ github.server_url }}/${{ github.repository }}/pkgs/container/cityfeedback-api
+          PACKAGES_URL: ${{ github.server_url }}/${{ github.repository }}/packages
         run: |
+          REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          API="${REGISTRY}/cityfeedback-api"
+          UI="${REGISTRY}/cityfeedback-ui"
           TAG="v${VERSION}"
           MINOR="${VERSION%.*}"
+          digest() { docker buildx imagetools inspect "$1:${VERSION}" | awk '/^Digest:/ {print $2; exit}'; }
+          API_DIGEST=$(digest "$API")
+          UI_DIGEST=$(digest "$UI")
+
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
           {
             echo
-            echo "## 🐳 Docker-Image"
+            echo "## 🐳 Docker-Images"
+            echo
+            echo "| Image | Tags | Digest |"
+            echo "|---|---|---|"
+            echo "| \`${API}\` | \`${VERSION}\` · \`${MINOR}\` · \`latest\` | \`${API_DIGEST}\` |"
+            echo "| \`${UI}\` | \`${VERSION}\` · \`${MINOR}\` · \`latest\` | \`${UI_DIGEST}\` |"
+            echo
+            echo "Beide zusammen starten (die UI leitet \`/api\` an den Container \`api\` weiter):"
             echo
             echo "\`\`\`bash"
-            echo "docker pull ${IMAGE}:${VERSION}"
-            echo "docker run -p 8080:8080 ${IMAGE}:${VERSION}"
+            echo "docker network create cityfeedback"
+            echo "docker run -d --name api --network cityfeedback ${API}:${VERSION}"
+            echo "docker run -p 8080:8080 --network cityfeedback ${UI}:${VERSION}"
             echo "\`\`\`"
             echo
-            echo "| Tags | Digest |"
-            echo "|---|---|"
-            echo "| \`${VERSION}\` · \`${MINOR}\` · \`latest\` | \`${DIGEST}\` |"
-            echo
-            echo "📦 [Image auf GitHub Packages](${PACKAGE_URL})"
+            echo "📦 [Images auf GitHub Packages](${PACKAGES_URL})"
           } >> notes.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
           echo "Docker-Abschnitt an Release $TAG angehängt." >> "$GITHUB_STEP_SUMMARY"

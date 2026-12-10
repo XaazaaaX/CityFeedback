@@ -1,9 +1,13 @@
 """Schreibt eine Markdown-Zusammenfassung für den GitHub-Job-Summary.
 
-Aufruf: python3 ci-summary.py <maven-target-verzeichnis> [abschnitt ...]
-  tests      – Testergebnisse (Surefire) und Coverage (JaCoCo)   [Standard]
-  checkstyle – Lint-Verstöße (Checkstyle)
-  sbom       – Software Bill of Materials (CycloneDX)
+Aufruf: python3 ci-summary.py <verzeichnis> [abschnitt ...]
+  API (verzeichnis = Maven-target-Verzeichnis, z. B. api/target):
+    tests      – Testergebnisse (Surefire) und Coverage (JaCoCo)   [Standard]
+    checkstyle – Lint-Verstöße (Checkstyle)
+    sbom       – Software Bill of Materials (CycloneDX)
+  UI (verzeichnis = Angular-Projekt, z. B. app):
+    ui-tests   – Testergebnisse (Vitest, JUnit-XML) und Coverage (V8, json-summary)
+    ui-sbom    – Software Bill of Materials (CycloneDX aus "npm sbom")
 Mehrere Abschnitte lassen sich kombinieren, z. B. "tests sbom".
 """
 import csv
@@ -107,9 +111,53 @@ def _md(text):
     return str(text).replace("|", "\\|")
 
 
+def ui_tests_section(base):
+    out = []
+    junit = os.path.join(base, "test-results", "junit.xml")
+    if not os.path.exists(junit):
+        out.append("\n⚠️ Keine Testergebnisse gefunden (Build vermutlich vor den Tests abgebrochen).")
+    else:
+        totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+        failed = []
+        for suite in ET.parse(junit).getroot().iter("testsuite"):
+            for key in totals:
+                totals[key] += int(float(suite.get(key, 0)))
+            for case in suite.iter("testcase"):
+                if case.find("failure") is not None or case.find("error") is not None:
+                    failed.append(f"{case.get('classname', '')} › {case.get('name', '')}")
+        passed = totals["tests"] - totals["failures"] - totals["errors"] - totals["skipped"]
+        icon = "✅" if not failed and totals["tests"] else "❌"
+        out.append(f"\n### {icon} Tests (Vitest)\n")
+        out.append("| Gesamt | Bestanden | Fehlgeschlagen | Übersprungen |")
+        out.append("|---:|---:|---:|---:|")
+        out.append(f"| {totals['tests']} | {passed} | {totals['failures'] + totals['errors']} | {totals['skipped']} |")
+        if failed:
+            out.append("\n**Fehlgeschlagene Tests:**\n")
+            out.extend(f"- `{name}`" for name in failed[:MAX_LIST])
+
+    summaries = glob.glob(os.path.join(base, "coverage", "**", "coverage-summary.json"), recursive=True)
+    if summaries:
+        with open(summaries[0], encoding="utf-8") as f:
+            total = json.load(f)["total"]
+        labels = {"lines": "Zeilen", "branches": "Branches", "functions": "Funktionen", "statements": "Anweisungen"}
+        out.append("\n### 📊 Coverage (V8)\n")
+        out.append("| | Abgedeckt | Nicht abgedeckt | Gesamt | Abdeckung |")
+        out.append("|---|---:|---:|---:|---:|")
+        for kind, label in labels.items():
+            t, c = total[kind]["total"], total[kind]["covered"]
+            percent = f"{c / t * 100:.1f} %" if t else "–"
+            out.append(f"| {label} | {c} | {t - c} | {t} | **{percent}** |")
+        out.append("\nDer vollständige HTML-Bericht liegt im Artefakt `ui-test-reports`.")
+    return out
+
+
 def sbom_section(target):
     path = os.path.join(target, "classes", "META-INF", "sbom", "application.cdx.json")
     return _sbom_report(path, "Die SBOM liegt im Artefakt `sbom` und im JAR unter `META-INF/sbom/application.cdx.json`.")
+
+
+def ui_sbom_section(base):
+    return _sbom_report(os.path.join(base, "sbom", "ui.cdx.json"), "Die SBOM liegt im Artefakt `ui-sbom`.")
 
 
 def _sbom_report(path, footer):
@@ -180,11 +228,12 @@ def _sbom_report(path, footer):
     return out
 
 
-SECTIONS = {"tests": tests_section, "checkstyle": checkstyle_section, "sbom": sbom_section}
+SECTIONS = {"tests": tests_section, "checkstyle": checkstyle_section, "sbom": sbom_section,
+            "ui-tests": ui_tests_section, "ui-sbom": ui_sbom_section}
 
 target = sys.argv[1] if len(sys.argv) > 1 else "target"
 modes = sys.argv[2:] or ["tests"]
-lines = ["## CityFeedback API"]
+lines = ["## CityFeedback UI" if modes[0].startswith("ui-") else "## CityFeedback API"]
 for mode in modes:
     if mode not in SECTIONS:
         sys.exit(f"Unbekannter Abschnitt: {mode} (erlaubt: {', '.join(SECTIONS)})")
