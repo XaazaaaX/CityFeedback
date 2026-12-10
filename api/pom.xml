@@ -142,6 +142,13 @@
                 </executions>
             </plugin>
 
+            <!-- Software Bill of Materials (CycloneDX): Version und Konfiguration kommen aus dem Spring-Boot-Parent.
+                 Erzeugt target/classes/META-INF/sbom/application.cdx.json (wird mit ins JAR gepackt und in der CI ausgewertet) -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+            </plugin>
+
             <!-- Testabdeckung: Report unter target/site/jacoco (wird in der CI ausgewertet) -->
             <plugin>
                 <groupId>org.jacoco</groupId>
