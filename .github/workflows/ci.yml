@@ -1,7 +1,8 @@
 # CI/CD-Pipeline für die CityFeedback-API (Maven-Projekt unter api/)
 #
 #   lint    – Checkstyle über Produktiv- und Testcode
-#   build   – kompiliert, führt alle Tests aus (inkl. ArchUnit) und misst die Coverage (JaCoCo)
+#   build   – kompiliert, führt alle Tests aus (inkl. ArchUnit), misst die Coverage (JaCoCo)
+#             und erstellt eine Software Bill of Materials (SBOM, CycloneDX)
 #   release-preview – bei PRs und auf dev: semantic-release im Dry-Run, zeigt die nächste
 #             Version und die Release Notes im Job-Summary (es wird nichts veröffentlicht)
 #   release – nur auf main: semantic-release bestimmt anhand der Commit-Messages die nächste
@@ -79,15 +80,22 @@ jobs:
           cache: maven
           cache-dependency-path: api/pom.xml
 
-      # Checkstyle läuft bereits im Job "lint"
-      - name: Build, Tests & Coverage
+      # Checkstyle läuft bereits im Job "lint".
+      # Die SBOM (CycloneDX) entsteht dabei automatisch in der Phase generate-resources.
+      - name: Build, Tests, Coverage & SBOM
         run: |
           chmod +x mvnw
           ./mvnw -B -ntp verify -Dcheckstyle.skip
 
-      - name: Zusammenfassung (Tests & Coverage)
+      - name: SBOM prüfen
+        run: |
+          SBOM=target/classes/META-INF/sbom/application.cdx.json
+          test -s "$SBOM" || { echo "::error::SBOM wurde nicht erzeugt ($SBOM)"; exit 1; }
+          python3 -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['bomFormat']=='CycloneDX'; print('SBOM ok:', len(b.get('components', [])), 'Komponenten')" "$SBOM"
+
+      - name: Zusammenfassung (Tests, Coverage & SBOM)
         if: always()
-        run: python3 ../.github/scripts/ci-summary.py target tests >> "$GITHUB_STEP_SUMMARY"
+        run: python3 ../.github/scripts/ci-summary.py target tests sbom >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test- und Coverage-Berichte hochladen
         if: always()
@@ -99,6 +107,15 @@ jobs:
             api/target/site/jacoco/
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: SBOM hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: api/target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: JAR hochladen
         uses: actions/upload-artifact@v7
