@@ -20,6 +20,7 @@ describe('LoginComponent', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     TestBed.configureTestingModule({
+      imports: [LoginComponent],
       providers: [
         { provide: NutzerService, useValue: nutzerService },
         { provide: Router, useValue: router },
@@ -75,5 +76,59 @@ describe('LoginComponent', () => {
 
     expect(component.errorMessage).toBe('Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.');
     expect(component.isSubmitting).toBe(false);
+  });
+
+  it('zeigt bei einer ungültigen Backend-Anfrage den E-Mail-Formatfehler', () => {
+    nutzerService.pruefeEmail.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400 }))
+    );
+
+    component.login({ invalid: false });
+
+    expect(component.errorMessage).toBe('Bitte geben Sie eine gültige E-Mail-Adresse ein.');
+    expect(component.isSubmitting).toBe(false);
+  });
+
+  it('zeigt beim Absenden des leeren Formulars den Pflichtfeldhinweis', async () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie Ihre E-Mail-Adresse ein.');
+    expect(nutzerService.pruefeEmail).not.toHaveBeenCalled();
+  });
+
+  it('zeigt für eine ungültig formatierte E-Mail den Formatfehler', async () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.componentInstance.email = 'keine-email';
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie eine gültige E-Mail-Adresse ein.');
+    expect(nutzerService.pruefeEmail).not.toHaveBeenCalled();
+  });
+
+  it('rendert einen Login-Backendfehler als zugängliche Meldung', () => {
+    nutzerService.pruefeEmail.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 }))
+    );
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.componentInstance.email = 'unbekannt@example.com';
+
+    fixture.componentInstance.login({ invalid: false });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent)
+      .toContain('Die E-Mail-Adresse existiert nicht.');
   });
 });

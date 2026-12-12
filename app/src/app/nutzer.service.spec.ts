@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -69,5 +69,39 @@ describe('NutzerService', () => {
     request.flush([{ id: 'bearbeiter-1', email: 'mitarbeiter@example.com' }]);
 
     expect(user).toEqual({ id: 'bearbeiter-1', rolle: 'BEARBEITER' });
+  });
+
+  it('lehnt eine negative Login-Antwort ab, ohne Legacy-Nutzerlisten zu laden', () => {
+    let error: unknown;
+    service.pruefeEmail('unbekannt@example.com').subscribe({ error: (response) => error = response });
+
+    http.expectOne('/api/login').flush(false);
+
+    expect(error).toBeInstanceOf(HttpErrorResponse);
+    expect((error as HttpErrorResponse).status).toBe(404);
+    http.expectNone('/api/buerger');
+    http.expectNone('/api/bearbeiter');
+  });
+
+  it('lehnt eine ungültige Login-Antwort des Backends ausdrücklich ab', () => {
+    let error: unknown;
+    service.pruefeEmail('max@example.com').subscribe({ error: (response) => error = response });
+
+    http.expectOne('/api/login').flush({ id: 42, rolle: 'BUERGER' });
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain('ungültige Login-Antwort');
+  });
+
+  it('liefert 404, wenn die Legacy-Antwort weder Bürger noch Bearbeiter findet', () => {
+    let error: unknown;
+    service.pruefeEmail('unbekannt@example.com').subscribe({ error: (response) => error = response });
+
+    http.expectOne('/api/login').flush(true);
+    http.expectOne('/api/buerger').flush([]);
+    http.expectOne('/api/bearbeiter').flush([]);
+
+    expect(error).toBeInstanceOf(HttpErrorResponse);
+    expect((error as HttpErrorResponse).status).toBe(404);
   });
 });
