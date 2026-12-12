@@ -20,6 +20,7 @@ describe('RegistrationComponent', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     TestBed.configureTestingModule({
+      imports: [RegistrationComponent],
       providers: [
         { provide: NutzerService, useValue: nutzerService },
         { provide: Router, useValue: router },
@@ -79,5 +80,91 @@ describe('RegistrationComponent', () => {
     expect(component.errorMessage).toBe('Diese E-Mail-Adresse ist bereits vergeben.');
     expect(component.isSubmitting).toBe(false);
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('zeigt bei einem sonstigen Backendfehler eine allgemeine Fehlermeldung', () => {
+    nutzerService.registriereBuerger.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+
+    component.register({
+      invalid: false,
+      resetForm: vi.fn()
+    });
+
+    expect(component.errorMessage).toBe('Die Registrierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.');
+    expect(component.isSubmitting).toBe(false);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('zeigt für ein leeres Formular alle erforderlichen Pflichtfeldhinweise', async () => {
+    const fixture = TestBed.createComponent(RegistrationComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie Ihren Vornamen ein.');
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie Ihren Nachnamen ein.');
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie Ihre E-Mail-Adresse ein.');
+    expect(nutzerService.registriereBuerger).not.toHaveBeenCalled();
+  });
+
+  it('zeigt für eine ungültig formatierte E-Mail den Formatfehler', async () => {
+    const fixture = TestBed.createComponent(RegistrationComponent);
+    fixture.componentInstance.email = 'keine-email';
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie eine gültige E-Mail-Adresse ein.');
+    expect(nutzerService.registriereBuerger).not.toHaveBeenCalled();
+  });
+
+  it('rendert die erfolgreiche Registrierung als Statusmeldung', () => {
+    nutzerService.registriereBuerger.mockReturnValue(of({ id: 'buerger-id' }));
+    const fixture = TestBed.createComponent(RegistrationComponent);
+    Object.assign(fixture.componentInstance, {
+      firstName: 'Max',
+      lastName: 'Mustermann',
+      email: 'max@example.com'
+    });
+
+    fixture.componentInstance.register({
+      invalid: false,
+      resetForm: vi.fn()
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent)
+      .toContain('Registrierung erfolgreich.');
+  });
+
+  it('rendert einen Registrierungsfehler als zugängliche Meldung', () => {
+    nutzerService.registriereBuerger.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    const fixture = TestBed.createComponent(RegistrationComponent);
+    Object.assign(fixture.componentInstance, {
+      firstName: 'Max',
+      lastName: 'Mustermann',
+      email: 'max@example.com'
+    });
+
+    fixture.componentInstance.register({
+      invalid: false,
+      resetForm: vi.fn()
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent)
+      .toContain('Die Registrierung ist fehlgeschlagen.');
   });
 });

@@ -2,7 +2,8 @@ import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgForm } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Benachrichtigung, BenachrichtigungenService } from '../benachrichtigungen.service';
 import { Meldung, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
@@ -475,6 +476,156 @@ describe('DashboardComponent', () => {
     expect(meldungenService.erstelleMeldung).not.toHaveBeenCalled();
   });
 
+  it('zeigt einen Ladefehler an und beendet den Ladezustand', () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'buerger-1', rolle: 'BUERGER' });
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    const fixture = TestBed.createComponent(DashboardComponent);
+
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isLoading).toBe(false);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent)
+      .toContain('Meldungen konnten nicht geladen werden.');
+  });
+
+  it('zeigt den Ladezustand bis Meldungen vom Backend eintreffen', () => {
+    const response = new Subject<Meldung[]>();
+    sessionService.getCurrentUser.mockReturnValue({ id: 'buerger-1', rolle: 'BUERGER' });
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(response);
+    const fixture = TestBed.createComponent(DashboardComponent);
+
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isLoading).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Meldungen werden geladen');
+    response.next([]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isLoading).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Sie haben noch keine Meldungen erstellt.');
+  });
+
+  it('zeigt Validierungsfehler beim Absenden des leeren Meldungsformulars', async () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'buerger-1', rolle: 'BUERGER' });
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('.create-report').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('.report-detail-dialog form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Bitte wählen Sie eine Kategorie.');
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie einen Betreff ein.');
+    expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie den Text der Meldung ein.');
+    expect(meldungenService.erstelleMeldung).not.toHaveBeenCalled();
+  });
+
+  it('schließt Erstellformular und Meldungsdetails über ihre Schaltflächen', () => {
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([
+      report('meldung-1', user.id, null)
+    ]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.create-report').click();
+    fixture.detectChanges();
+    fixture.componentInstance.submitted = true;
+    fixture.componentInstance.formErrorMessage = 'Fehler';
+    fixture.nativeElement.querySelector('[aria-label="Formular schließen"]').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.formularAnzeigen).toBe(false);
+    expect(fixture.componentInstance.submitted).toBe(false);
+    expect(fixture.componentInstance.formErrorMessage).toBe('');
+
+    fixture.nativeElement.querySelector('.report-card').click();
+    fixture.detectChanges();
+    fixture.componentInstance.detailErrorMessage = 'Fehler';
+    fixture.componentInstance.detailSuccessMessage = 'Erfolg';
+    fixture.nativeElement.querySelector('[aria-label="Meldung schließen"]').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ausgewaehlteMeldung).toBeNull();
+    expect(fixture.componentInstance.detailErrorMessage).toBe('');
+    expect(fixture.componentInstance.detailSuccessMessage).toBe('');
+  });
+
+  it.each([
+    [0, 'Das Backend ist derzeit nicht erreichbar.'],
+    [500, 'Die Meldung konnte nicht gespeichert werden.']
+  ])('zeigt bei fehlgeschlagener Meldungsübermittlung für HTTP-Status %i eine Fehlermeldung', (status, message) => {
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([]));
+    meldungenService.erstelleMeldung.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status }))
+    );
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.formularAnzeigen = true;
+    fixture.componentInstance.kategorie = 'VERKEHR';
+    fixture.componentInstance.betreff = 'Schlagloch';
+    fixture.componentInstance.text = 'Beschreibung';
+
+    fixture.componentInstance.reicheMeldungEin({ invalid: false, resetForm: vi.fn() });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isSubmitting).toBe(false);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(message);
+  });
+
+  it.each([
+    ['zuweisen', 0, 'Das Backend ist derzeit nicht erreichbar.'],
+    ['freigeben', 409, 'Der Meldungsstatus erlaubt diese Aktion derzeit nicht.'],
+    ['kommentieren', 500, 'Die Aktion konnte nicht gespeichert werden.'],
+    ['abschließen', 500, 'Die Aktion konnte nicht gespeichert werden.']
+  ])('zeigt bei einem Fehler beim Aktionstyp "%s" eine Fehlermeldung', (aktion, status, message) => {
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const meldung = report(
+      'meldung-1',
+      'buerger-1',
+      aktion === 'zuweisen' ? null : user.id
+    );
+    if (aktion === 'abschließen') {
+      meldung.status = 'KOMMENTIERT';
+    }
+
+    component.nutzer = user;
+    component.ausgewaehlteMeldung = meldung;
+    const error = () => throwError(() => new HttpErrorResponse({ status }));
+
+    if (aktion === 'zuweisen') {
+      meldungenService.weiseBearbeiterZu.mockReturnValue(error());
+      component.weiseMeldungMirZu();
+    } else if (aktion === 'freigeben') {
+      meldungenService.hebeBearbeiterZuordnungAuf.mockReturnValue(error());
+      component.hebeZuordnungAuf();
+    } else if (aktion === 'kommentieren') {
+      component.kommentarBetreff = 'Status';
+      component.kommentarText = 'Wird bearbeitet.';
+      meldungenService.fuegeKommentarHinzu.mockReturnValue(error());
+      component.reicheKommentarEin({ invalid: false, resetForm: vi.fn() });
+    } else {
+      meldungenService.aendereStatus.mockReturnValue(error());
+      component.aendereStatus('ERLEDIGT');
+    }
+
+    expect(component.detailErrorMessage).toBe(message);
+    expect(component.isAssigning).toBe(false);
+    expect(component.isCommenting).toBe(false);
+    expect(component.isChangingStatus).toBe(false);
+  });
+
   it('sendet keine Meldung, wenn Betreff oder Meldungstext nur Leerzeichen enthält', () => {
     sessionService.getCurrentUser.mockReturnValue({ id: 'buerger-1', rolle: 'BUERGER' });
     component.nutzer = { id: 'buerger-1', rolle: 'BUERGER' };
@@ -544,6 +695,20 @@ describe('DashboardComponent', () => {
       gelesen: false
     };
   }
+
+  it('verhindert das Freigeben fremder oder abgeschlossener Zuordnungen', () => {
+    component.nutzer = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    component.ausgewaehlteMeldung = report('meldung-fremd', 'buerger-1', 'bearbeiter-2');
+    component.hebeZuordnungAuf();
+
+    component.ausgewaehlteMeldung = {
+      ...report('meldung-abgeschlossen', 'buerger-2', 'bearbeiter-1'),
+      status: 'ERLEDIGT'
+    };
+    component.hebeZuordnungAuf();
+
+    expect(meldungenService.hebeBearbeiterZuordnungAuf).not.toHaveBeenCalled();
+  });
 
   function report(
     id: string,

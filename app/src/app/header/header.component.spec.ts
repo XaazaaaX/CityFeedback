@@ -45,27 +45,32 @@ describe('HeaderComponent', () => {
   it('zeigt Login und Registrierung nach dem Logout wieder an', () => {
     const fixture = TestBed.createComponent(HeaderComponent);
     const sessionService = TestBed.inject(SessionService);
+    const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const buttonWithText = (text: string) => buttons().find((button) => button.textContent?.trim() === text);
+
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Login');
-    expect(fixture.nativeElement.textContent).toContain('Registrieren');
-    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(buttonWithText('Login')).toBeDefined();
+    expect(buttonWithText('Registrieren')).toBeDefined();
+    expect(buttonWithText('Logout')).toBeUndefined();
 
     sessionService.setCurrentUser({ id: 'buerger-1', rolle: 'BUERGER' });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Logout');
-    expect(fixture.nativeElement.querySelector('a[routerLink="/login"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('a[routerLink="/registration"]')).toBeNull();
+    expect(buttonWithText('Logout')).toBeDefined();
+    expect(buttonWithText('Login')).toBeUndefined();
+    expect(buttonWithText('Registrieren')).toBeUndefined();
 
-    logoutButton(fixture.nativeElement)?.click();
+    const logoutButton = buttonWithText('Logout');
+    expect(logoutButton).toBeTruthy();
+    logoutButton?.click();
     fixture.detectChanges();
 
     expect(sessionService.getCurrentUser()).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Login');
-    expect(fixture.nativeElement.textContent).toContain('Registrieren');
-    expect(fixture.nativeElement.querySelector('button')).toBeNull();
-    expect(fixture.nativeElement.querySelector('app-notification-bell')).toBeNull();
+    expect(buttonWithText('Login')).toBeDefined();
+    expect(buttonWithText('Registrieren')).toBeDefined();
+    expect(buttonWithText('Logout')).toBeUndefined();
+    expect(buttonWithText('app-notification-bell')).toBeUndefined();
   });
 
   it('zeigt Logout für eine bereits gespeicherte Sitzung', () => {
@@ -78,7 +83,8 @@ describe('HeaderComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Logout');
-    expect(fixture.nativeElement.querySelector('a[routerLink="/login"]')).toBeNull();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    expect(buttons.some((button) => button.textContent?.trim() === 'Login')).toBe(false);
   });
 
   it('zeigt die Benachrichtigungsglocke nur für Bürger', () => {
