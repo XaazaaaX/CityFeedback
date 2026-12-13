@@ -18,9 +18,10 @@ class MeldungDomainEventsTest {
 
     private static final UUID MELDER = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID BEARBEITER = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final UUID STADT = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private static Meldung neueMeldung() {
-        return Meldung.erstelleMeldung(MELDER, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule");
+        return Meldung.erstelleMeldung(MELDER, STADT, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule");
     }
 
     /** Meldung im Status KOMMENTIERT, ohne bereits gesammelte Events. */
@@ -155,7 +156,7 @@ class MeldungDomainEventsTest {
     @DisplayName("rekonstruiere erzeugt keine Events (Laden ist kein fachliches Ereignis)")
     void rekonstruiertOhneEvents() {
         Meldung m = Meldung.rekonstruiere(Id.neu(), MeldungInhalt.of("Schlagloch", "Vor der Schule"),
-                Kategorie.VERKEHR, Status.EINGEREICHT, MELDER, null, List.of());
+                Kategorie.VERKEHR, Status.EINGEREICHT, MELDER, STADT, null, List.of());
 
         assertTrue(m.entnehmeDomainEvents().isEmpty());
     }

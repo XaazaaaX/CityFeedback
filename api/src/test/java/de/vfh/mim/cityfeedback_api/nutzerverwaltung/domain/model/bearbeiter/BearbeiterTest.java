@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("Bearbeiter")
@@ -20,11 +22,12 @@ class BearbeiterTest {
     private static final String VORNAME = "Max";
     private static final String EMAIL = "max.muster@stadt.de";
     private static final String ABTEILUNG = "Tiefbauamt";
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     /** Bearbeiter mit fester Id {@link #ID}, z. B. wie aus der Datenbank geladen. */
     private static Bearbeiter gueltigerBearbeiter() {
         return Bearbeiter.rekonstruiere(ID, Nachname.of(NACHNAME), Vorname.of(VORNAME),
-                Email.of(EMAIL), Abteilung.of(ABTEILUNG));
+                Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID);
     }
 
     // =====================================================================
@@ -35,13 +38,14 @@ class BearbeiterTest {
         @Test
         @DisplayName("erzeugt Bearbeiter mit gültigen Werten")
         void erzeugtGueltigenBearbeiter() {
-            Bearbeiter b = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG);
+            Bearbeiter b = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG, STADT_ID);
 
             assertNotNull(b.getId());
             assertEquals(Nachname.of(NACHNAME), b.getNachname());
             assertEquals(Vorname.of(VORNAME), b.getVorname());
             assertEquals(Email.of(EMAIL), b.getEmail());
             assertEquals(Abteilung.of(ABTEILUNG), b.getAbteilung());
+            assertEquals(STADT_ID, b.getStadtId());
             assertEquals("Max Muster", b.getVollerName());
         }
 
@@ -49,7 +53,7 @@ class BearbeiterTest {
         @DisplayName("entfernt Leerzeichen am Rand von Namen und Abteilung")
         void trimmtEingaben() {
             Bearbeiter b = Bearbeiter.erstelleBearbeiter("  Muster ", " Max  ",
-                    "  Max.Muster@Stadt.DE ", "  Tiefbauamt  ");
+                    "  Max.Muster@Stadt.DE ", "  Tiefbauamt  ", STADT_ID);
 
             assertEquals("Muster", b.getNachname().value());
             assertEquals("Max", b.getVorname().value());
@@ -60,8 +64,8 @@ class BearbeiterTest {
         @Test
         @DisplayName("vergibt jedem neuen Bearbeiter eine eigene Id")
         void neueIdJeBearbeiter() {
-            Bearbeiter a = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG);
-            Bearbeiter b = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG);
+            Bearbeiter a = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG, STADT_ID);
+            Bearbeiter b = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG, STADT_ID);
 
             assertNotEquals(a.getId(), b.getId());
             assertNotEquals(a, b);
@@ -71,28 +75,30 @@ class BearbeiterTest {
         @DisplayName("lehnt fehlenden Nachnamen ab")
         void lehntNullNachnameAb() {
             assertThrows(NullPointerException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(null, VORNAME, EMAIL, ABTEILUNG));
+                    () -> Bearbeiter.erstelleBearbeiter(null, VORNAME, EMAIL, ABTEILUNG, STADT_ID));
         }
 
         @Test
         @DisplayName("lehnt fehlenden Vornamen ab")
         void lehntNullVornameAb() {
             assertThrows(NullPointerException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, null, EMAIL, ABTEILUNG));
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, null, EMAIL, ABTEILUNG, STADT_ID));
         }
 
         @Test
         @DisplayName("lehnt fehlende E-Mail ab")
         void lehntNullEmailAb() {
             assertThrows(NullPointerException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, null, ABTEILUNG));
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, null, ABTEILUNG, STADT_ID));
         }
 
         @Test
         @DisplayName("lehnt fehlende Abteilung ab")
         void lehntNullAbteilungAb() {
             assertThrows(NullPointerException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, null));
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, null, STADT_ID));
+            assertThrows(NullPointerException.class,
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG, null));
         }
 
         @ParameterizedTest(name = "Nachname \"{0}\"")
@@ -100,7 +106,7 @@ class BearbeiterTest {
         @DisplayName("lehnt leeren Nachnamen ab")
         void lehntLeerenNachnamenAb(String nachname) {
             IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(nachname, VORNAME, EMAIL, ABTEILUNG));
+                    () -> Bearbeiter.erstelleBearbeiter(nachname, VORNAME, EMAIL, ABTEILUNG, STADT_ID));
             assertTrue(ex.getMessage().contains("Nachname"));
         }
 
@@ -109,7 +115,7 @@ class BearbeiterTest {
         @DisplayName("lehnt leeren Vornamen ab")
         void lehntLeerenVornamenAb(String vorname) {
             IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, vorname, EMAIL, ABTEILUNG));
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, vorname, EMAIL, ABTEILUNG, STADT_ID));
             assertTrue(ex.getMessage().contains("Vorname"));
         }
 
@@ -119,7 +125,7 @@ class BearbeiterTest {
         @DisplayName("lehnt ungültige E-Mail ab")
         void lehntUngueltigeEmailAb(String email) {
             assertThrows(IllegalArgumentException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, email, ABTEILUNG));
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, email, ABTEILUNG, STADT_ID));
         }
 
         @ParameterizedTest(name = "Abteilung \"{0}\"")
@@ -127,7 +133,7 @@ class BearbeiterTest {
         @DisplayName("lehnt leere Abteilung ab")
         void lehntLeereAbteilungAb(String abteilung) {
             assertThrows(IllegalArgumentException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, abteilung));
+                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, abteilung, STADT_ID));
         }
     }
 
@@ -140,7 +146,7 @@ class BearbeiterTest {
         @DisplayName("stellt Bearbeiter mit den übergebenen Value Objects wieder her")
         void stelltWiederHer() {
             Bearbeiter b = Bearbeiter.rekonstruiere(ID, Nachname.of(NACHNAME), Vorname.of(VORNAME),
-                    Email.of(EMAIL), Abteilung.of(ABTEILUNG));
+                    Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID);
 
             assertEquals(ID, b.getId());
             assertEquals(Nachname.of(NACHNAME), b.getNachname());
@@ -152,9 +158,9 @@ class BearbeiterTest {
         @Test
         @DisplayName("ist gleich einem über die Factory erzeugten Bearbeiter mit derselben Id")
         void gleichWieFactory() {
-            Bearbeiter neu = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG);
+            Bearbeiter neu = Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG, STADT_ID);
             Bearbeiter rekonstruiert = Bearbeiter.rekonstruiere(neu.getId(), Nachname.of(NACHNAME),
-                    Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG));
+                    Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID);
 
             assertEquals(neu, rekonstruiert);
         }
@@ -163,15 +169,17 @@ class BearbeiterTest {
         @DisplayName("lehnt fehlende Werte ab")
         void lehntNullAb() {
             assertThrows(NullPointerException.class, () -> Bearbeiter.rekonstruiere(null,
-                    Nachname.of(NACHNAME), Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG)));
+                    Nachname.of(NACHNAME), Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID));
             assertThrows(NullPointerException.class, () -> Bearbeiter.rekonstruiere(ID,
-                    null, Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG)));
+                    null, Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID));
             assertThrows(NullPointerException.class, () -> Bearbeiter.rekonstruiere(ID,
-                    Nachname.of(NACHNAME), null, Email.of(EMAIL), Abteilung.of(ABTEILUNG)));
+                    Nachname.of(NACHNAME), null, Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID));
             assertThrows(NullPointerException.class, () -> Bearbeiter.rekonstruiere(ID,
-                    Nachname.of(NACHNAME), Vorname.of(VORNAME), null, Abteilung.of(ABTEILUNG)));
+                    Nachname.of(NACHNAME), Vorname.of(VORNAME), null, Abteilung.of(ABTEILUNG), STADT_ID));
             assertThrows(NullPointerException.class, () -> Bearbeiter.rekonstruiere(ID,
-                    Nachname.of(NACHNAME), Vorname.of(VORNAME), Email.of(EMAIL), null));
+                    Nachname.of(NACHNAME), Vorname.of(VORNAME), Email.of(EMAIL), null, STADT_ID));
+            assertThrows(NullPointerException.class, () -> Bearbeiter.rekonstruiere(ID,
+                    Nachname.of(NACHNAME), Vorname.of(VORNAME), Email.of(EMAIL), Abteilung.of(ABTEILUNG), null));
         }
     }
 
@@ -272,7 +280,7 @@ class BearbeiterTest {
         void gleicheIdIstGleich() {
             Bearbeiter a = gueltigerBearbeiter();
             Bearbeiter b = Bearbeiter.rekonstruiere(ID, Nachname.of("Schmidt"), Vorname.of("Anna"),
-                    Email.of("anna@stadt.de"), Abteilung.of("Umweltamt"));
+                    Email.of("anna@stadt.de"), Abteilung.of("Umweltamt"), STADT_ID);
 
             assertEquals(a, b);
             assertEquals(a.hashCode(), b.hashCode());
@@ -283,7 +291,7 @@ class BearbeiterTest {
         void andereIdIstUngleich() {
             Bearbeiter a = gueltigerBearbeiter();
             Bearbeiter b = Bearbeiter.rekonstruiere(Id.neu(), Nachname.of(NACHNAME), Vorname.of(VORNAME),
-                    Email.of(EMAIL), Abteilung.of(ABTEILUNG));
+                    Email.of(EMAIL), Abteilung.of(ABTEILUNG), STADT_ID);
 
             assertNotEquals(a, b);
         }

@@ -56,16 +56,18 @@ class BearbeiterServiceTest {
     private RepositoryImSpeicher repository;
     private BearbeiterService service;
     private Bearbeiter anna;
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @BeforeEach
     void setUp() {
         repository = new RepositoryImSpeicher();
         service = new BearbeiterService(repository);
-        anna = service.legeBearbeiterAn(new LegeBearbeiterAnCommand("Schmidt", "Anna", "anna@stadt.de", "Tiefbauamt"));
+        anna = service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                "Schmidt", "Anna", "anna@stadt.de", "Tiefbauamt", STADT_ID));
     }
 
     private static AendereBearbeiterCommand aendern(Bearbeiter b, String email) {
-        return new AendereBearbeiterCommand(b.getId().value(), "Neu", "Name", email, "Umweltamt");
+        return new AendereBearbeiterCommand(b.getId().value(), "Neu", "Name", email, "Umweltamt", STADT_ID);
     }
 
     // --- Anlegen --------------------------------------------------------------
@@ -73,7 +75,8 @@ class BearbeiterServiceTest {
     @Test
     @DisplayName("legt Bearbeiter an und speichert ihn")
     void anlegen() {
-        Bearbeiter b = service.legeBearbeiterAn(new LegeBearbeiterAnCommand("Muster", "Max", " Max@Stadt.DE ", "Bauamt"));
+        Bearbeiter b = service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                "Muster", "Max", " Max@Stadt.DE ", "Bauamt", STADT_ID));
 
         assertEquals("max@stadt.de", b.getEmail().value());
         assertEquals(b, repository.findById(b.getId()).orElseThrow());
@@ -84,7 +87,8 @@ class BearbeiterServiceTest {
     @DisplayName("neuer Bearbeiter mit vergebener E-Mail wird abgelehnt (auch anders geschrieben)")
     void anlegenEmailVergeben() {
         EmailBereitsVergebenException ex = assertThrows(EmailBereitsVergebenException.class,
-                () -> service.legeBearbeiterAn(new LegeBearbeiterAnCommand("Doppelt", "Anna", " ANNA@Stadt.de ", "Bauamt")));
+                () -> service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                        "Doppelt", "Anna", " ANNA@Stadt.de ", "Bauamt", STADT_ID)));
 
         assertTrue(ex.getMessage().contains("anna@stadt.de"));
         assertEquals(1, service.alleBearbeiter().size());
@@ -94,7 +98,8 @@ class BearbeiterServiceTest {
     @DisplayName("ungültige Eingabe wird von der Domain abgelehnt, nichts wird gespeichert")
     void anlegenUngueltig() {
         assertThrows(IllegalArgumentException.class,
-                () -> service.legeBearbeiterAn(new LegeBearbeiterAnCommand("Muster", "Max", "keine-email", "Bauamt")));
+                () -> service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                        "Muster", "Max", "keine-email", "Bauamt", STADT_ID)));
 
         assertEquals(1, service.alleBearbeiter().size());
     }
@@ -120,9 +125,20 @@ class BearbeiterServiceTest {
     }
 
     @Test
+    @DisplayName("Änderung übernimmt die neue Stadt")
+    void aendernStadt() {
+        UUID neueStadtId = UUID.randomUUID();
+        AendereBearbeiterCommand command = new AendereBearbeiterCommand(
+                anna.getId().value(), "Schmidt", "Anna", "anna@stadt.de", "Tiefbauamt", neueStadtId);
+
+        assertEquals(neueStadtId, service.aendereBearbeiter(command).getStadtId());
+    }
+
+    @Test
     @DisplayName("Änderung auf E-Mail eines anderen Bearbeiters wird abgelehnt, nichts wird geändert")
     void aendernEmailVergeben() {
-        Bearbeiter jonas = service.legeBearbeiterAn(new LegeBearbeiterAnCommand("Müller", "Jonas", "jonas@stadt.de", "Umweltamt"));
+        Bearbeiter jonas = service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                "Müller", "Jonas", "jonas@stadt.de", "Umweltamt", STADT_ID));
 
         assertThrows(EmailBereitsVergebenException.class, () -> service.aendereBearbeiter(aendern(jonas, "anna@stadt.de")));
 
@@ -150,6 +166,7 @@ class BearbeiterServiceTest {
 
         assertThrows(BearbeiterNichtGefundenException.class, () -> service.findeBearbeiter(unbekannt));
         assertThrows(BearbeiterNichtGefundenException.class,
-                () -> service.aendereBearbeiter(new AendereBearbeiterCommand(unbekannt, "A", "B", "c@stadt.de", "D")));
+                () -> service.aendereBearbeiter(new AendereBearbeiterCommand(
+                        unbekannt, "A", "B", "c@stadt.de", "D", STADT_ID)));
     }
 }

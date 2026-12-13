@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @ActiveProfiles("dev")
@@ -20,6 +21,8 @@ class MeldungTestdatenTest {
     @Test
     @DisplayName("beim Start im dev-Profil werden Testdaten geladen")
     void testdatenVorhanden() {
-        assertFalse(repository.findAll().isEmpty(), "Im Profil 'dev' sollten Meldungen vorhanden sein");
+        var meldungen = repository.findAll();
+        assertFalse(meldungen.isEmpty(), "Im Profil 'dev' sollten Meldungen vorhanden sein");
+        assertTrue(meldungen.stream().allMatch(m -> m.getStadtId() != null));
     }
 }

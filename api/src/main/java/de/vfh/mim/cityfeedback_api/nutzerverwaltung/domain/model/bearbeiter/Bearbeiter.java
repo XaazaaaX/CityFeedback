@@ -5,6 +5,7 @@ import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Nachname
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Vorname;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Entität Bearbeiter (Bounded Context: Nutzerverwaltung).
@@ -24,13 +25,15 @@ public class Bearbeiter {
     private Vorname vorname;
     private Email email;
     private Abteilung abteilung;
+    private UUID stadtId;
 
-    private Bearbeiter(Id id, Nachname nachname, Vorname vorname, Email email, Abteilung abteilung) {
+    private Bearbeiter(Id id, Nachname nachname, Vorname vorname, Email email, Abteilung abteilung, UUID stadtId) {
         this.id = Objects.requireNonNull(id, "Id darf nicht null sein.");
         this.nachname = Objects.requireNonNull(nachname, "Nachname darf nicht null sein.");
         this.vorname = Objects.requireNonNull(vorname, "Vorname darf nicht null sein.");
         this.email = Objects.requireNonNull(email, "E-Mail darf nicht null sein.");
         this.abteilung = Objects.requireNonNull(abteilung, "Abteilung darf nicht null sein.");
+        this.stadtId = Objects.requireNonNull(stadtId, "StadtId darf nicht null sein.");
     }
 
     // --- Factory -----------------------------------------------------------
@@ -43,9 +46,9 @@ public class Bearbeiter {
      * @throws NullPointerException     wenn ein Pflichtwert fehlt
      */
     public static Bearbeiter erstelleBearbeiter(String nachname, String vorname,
-                                                String email, String abteilung) {
+                                                String email, String abteilung, UUID stadtId) {
         return new Bearbeiter(Id.neu(), Nachname.of(nachname), Vorname.of(vorname),
-                Email.of(email), Abteilung.of(abteilung));
+                Email.of(email), Abteilung.of(abteilung), stadtId);
     }
 
     /**
@@ -59,8 +62,8 @@ public class Bearbeiter {
      * @throws NullPointerException wenn ein Wert fehlt
      */
     public static Bearbeiter rekonstruiere(Id id, Nachname nachname, Vorname vorname,
-                                           Email email, Abteilung abteilung) {
-        return new Bearbeiter(id, nachname, vorname, email, abteilung);
+                                           Email email, Abteilung abteilung, UUID stadtId) {
+        return new Bearbeiter(id, nachname, vorname, email, abteilung, stadtId);
     }
 
     // --- Fachmethoden -------------------------------------------------------
@@ -103,6 +106,10 @@ public class Bearbeiter {
         return abteilung;
     }
 
+    public UUID getStadtId() {
+        return stadtId;
+    }
+
     public String getVollerName() {
         return vorname.value() + " " + nachname.value();
     }
@@ -124,6 +131,7 @@ public class Bearbeiter {
     @Override
     public String toString() {
         return "Bearbeiter{id=" + id + ", name=" + getVollerName()
-                + ", email=" + email.value() + ", abteilung=" + abteilung.name() + "}";
+                + ", email=" + email.value() + ", abteilung=" + abteilung.name()
+                + ", stadtId=" + stadtId + "}";
     }
 }

@@ -25,7 +25,9 @@ class BearbeiterTestdatenTest {
     @Test
     @DisplayName("fünf Test-Bearbeiter sind vorhanden")
     void testdatenGeladen() {
-        assertEquals(5, repository.findAll().size());
+        var bearbeiter = repository.findAll();
+        assertEquals(5, bearbeiter.size());
+        assertEquals(3, bearbeiter.stream().map(b -> b.getStadtId()).distinct().count());
         assertTrue(repository.existsByEmail(Email.of("anna.schmidt@stadt.de")));
         assertTrue(repository.existsByEmail(Email.of("sophie.wagner@stadt.de")));
     }

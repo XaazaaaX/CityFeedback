@@ -44,4 +44,11 @@ public class JpaMeldungRepository implements MeldungRepository {
                 .map(MeldungMapper::toDomain)
                 .toList();
     }
+
+    @Override
+    public List<Meldung> findByStadtId(UUID stadtId) {
+        return jpaRepository.findByStadtId(stadtId).stream()
+                .map(MeldungMapper::toDomain)
+                .toList();
+    }
 }

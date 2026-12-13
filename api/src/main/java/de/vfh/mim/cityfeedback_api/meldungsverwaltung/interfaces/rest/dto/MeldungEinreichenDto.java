@@ -20,6 +20,11 @@ public record MeldungEinreichenDto(
         @NotNull
         UUID melderId,
 
+        @Schema(description = "Id der zugehörigen Stadt",
+        requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull
+        UUID stadtId,
+
         @Schema(description = "Kategorie der Meldung",
         example = "VERKEHR",
         requiredMode = Schema.RequiredMode.REQUIRED)
@@ -39,6 +44,6 @@ public record MeldungEinreichenDto(
         String text
 ) {
     public ReicheMeldungEinCommand alsCommand() {
-        return new ReicheMeldungEinCommand(melderId, kategorie, betreff, text);
+        return new ReicheMeldungEinCommand(melderId, stadtId, kategorie, betreff, text);
     }
 }

@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MeldungServiceEventsTest {
 
     private static final UUID MELDER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID STADT = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID BEARBEITER = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
     /** Repository im Speicher, das mitschreibt, ob vor dem Veröffentlichen gespeichert wurde. */
@@ -54,6 +55,11 @@ class MeldungServiceEventsTest {
         public List<Meldung> findByMelderId(UUID melderId) {
             return meldungen.stream().filter(m -> m.getMelderId().equals(melderId)).toList();
         }
+
+        @Override
+        public List<Meldung> findByStadtId(UUID stadtId) {
+            return meldungen.stream().filter(m -> m.getStadtId().equals(stadtId)).toList();
+        }
     }
 
     private final List<Object> veroeffentlicht = new ArrayList<>();
@@ -69,7 +75,8 @@ class MeldungServiceEventsTest {
     }
 
     private Meldung einreichen() {
-        return service.reicheMeldungEin(new ReicheMeldungEinCommand(MELDER, Kategorie.UMWELT, "Müll", "Im Park"));
+        return service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER, STADT, Kategorie.UMWELT, "Müll", "Im Park"));
     }
 
     @Test

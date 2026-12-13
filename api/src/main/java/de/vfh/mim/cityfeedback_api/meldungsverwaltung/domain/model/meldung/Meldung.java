@@ -40,17 +40,19 @@ public class Meldung {
     private Kategorie kategorie;
     private Status status;
     private final UUID melderId;
+    private final UUID stadtId;
     private UUID bearbeiterId;
     private final List<Kommentar> kommentare;
     private final List<MeldungEvent> domainEvents = new ArrayList<>();
 
     private Meldung(Id id, MeldungInhalt inhalt, Kategorie kategorie, Status status,
-            UUID melderId, UUID bearbeiterId, List<Kommentar> kommentare) {
+            UUID melderId, UUID stadtId, UUID bearbeiterId, List<Kommentar> kommentare) {
         this.id = Objects.requireNonNull(id, "Id darf nicht null sein.");
         this.inhalt = Objects.requireNonNull(inhalt, "Inhalt darf nicht null sein.");
         this.kategorie = Objects.requireNonNull(kategorie, "Kategorie darf nicht null sein.");
         this.status = Objects.requireNonNull(status, "Status darf nicht null sein.");
         this.melderId = Objects.requireNonNull(melderId, "MelderId darf nicht null sein.");
+        this.stadtId = Objects.requireNonNull(stadtId, "StadtId darf nicht null sein.");
         this.bearbeiterId = bearbeiterId; // darf null sein (noch nicht zugewiesen)
         this.kommentare = new ArrayList<>(Objects.requireNonNull(kommentare, "Kommentarliste darf nicht null sein."));
     }
@@ -68,13 +70,14 @@ public class Meldung {
      * @throws NullPointerException     wenn ein Pflichtwert fehlt
      * @throws IllegalArgumentException bei ungültigen Werten
      */
-    public static Meldung erstelleMeldung(UUID melderId, Kategorie kategorie,
+    public static Meldung erstelleMeldung(UUID melderId, UUID stadtId, Kategorie kategorie,
             String betreff, String text) {
         Objects.requireNonNull(melderId, "MelderId darf nicht null sein.");
+        Objects.requireNonNull(stadtId, "StadtId darf nicht null sein.");
         Objects.requireNonNull(kategorie, "Kategorie darf nicht null sein.");
         MeldungInhalt inhalt = MeldungInhalt.of(betreff, text);
         Meldung meldung = new Meldung(Id.neu(), inhalt, kategorie, Status.EINGEREICHT,
-                melderId, null, new ArrayList<>());
+                melderId, stadtId, null, new ArrayList<>());
         meldung.domainEvents.add(new MeldungEingereicht(meldung.id.value(), melderId,
                 inhalt.betreff(), kategorie.name(), LocalDateTime.now()));
         return meldung;
@@ -85,9 +88,9 @@ public class Meldung {
      * Datenbank).
      */
     public static Meldung rekonstruiere(Id id, MeldungInhalt inhalt, Kategorie kategorie,
-            Status status, UUID melderId, UUID bearbeiterId,
+            Status status, UUID melderId, UUID stadtId, UUID bearbeiterId,
             List<Kommentar> kommentare) {
-        return new Meldung(id, inhalt, kategorie, status, melderId, bearbeiterId, kommentare);
+        return new Meldung(id, inhalt, kategorie, status, melderId, stadtId, bearbeiterId, kommentare);
     }
 
     // --- Fachmethoden -------------------------------------------------------
@@ -222,6 +225,10 @@ public class Meldung {
 
     public UUID getMelderId() {
         return melderId;
+    }
+
+    public UUID getStadtId() {
+        return stadtId;
     }
 
     public UUID getBearbeiterId() {

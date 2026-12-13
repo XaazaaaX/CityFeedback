@@ -48,6 +48,7 @@ class MeldungControllerTest {
     private static final UUID MELDER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID BEARBEITER_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final UUID UNBEKANNT_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @Mock
     private MeldungService service;
@@ -68,6 +69,7 @@ class MeldungControllerTest {
                 Kategorie.VERKEHR,
                 status,
                 MELDER_ID,
+                STADT_ID,
                 bearbeiterId,
                 kommentare != null ? kommentare : new ArrayList<>()
         );
@@ -78,16 +80,25 @@ class MeldungControllerTest {
     class Alle {
 
         @Test
-        @DisplayName("liefert 200 mit Liste aller Meldungen")
-        void liefertAlle() throws Exception {
-            when(service.alleMeldungen()).thenReturn(List.of(
+        @DisplayName("lehnt ungefilterte Abfragen ab")
+        void ungefiltertNichtErlaubt() throws Exception {
+            mvc.perform(get(URL))
+                    .andExpect(status().isBadRequest());
+            verifyNoInteractions(service);
+        }
+
+        @Test
+        @DisplayName("liefert 200 mit Liste der Meldungen einer Stadt")
+        void liefertNachStadtGefiltert() throws Exception {
+            when(service.findeMeldungenZuStadt(STADT_ID)).thenReturn(List.of(
                     meldung(MELDUNG_ID, Status.EINGEREICHT, null, null)));
 
-            mvc.perform(get(URL))
+            mvc.perform(get(URL).param("stadtId", STADT_ID.toString()))
                     .andExpect(status().isOk())
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                     .andExpect(jsonPath("$.length()").value(1))
                     .andExpect(jsonPath("$[0].id").value(MELDUNG_ID.toString()))
+                    .andExpect(jsonPath("$[0].stadtId").value(STADT_ID.toString()))
                     .andExpect(jsonPath("$[0].betreff").value("Schlagloch"))
                     .andExpect(jsonPath("$[0].kategorie").value("VERKEHR"))
                     .andExpect(jsonPath("$[0].status").value("EINGEREICHT"));
@@ -148,17 +159,18 @@ class MeldungControllerTest {
         @DisplayName("reicht Meldung ein, liefert 201 mit Location-Header")
         void erfolgreich() throws Exception {
             when(service.reicheMeldungEin(new ReicheMeldungEinCommand(
-                    MELDER_ID, Kategorie.VERKEHR, "Schlagloch", "Tiefes Loch")))
+                    MELDER_ID, STADT_ID, Kategorie.VERKEHR, "Schlagloch", "Tiefes Loch")))
                     .thenReturn(meldung(MELDUNG_ID, Status.EINGEREICHT, null, null));
 
             String body = """
                     {
                         "melderId": "%s",
+                        "stadtId": "%s",
                         "kategorie": "VERKEHR",
                         "betreff": "Schlagloch",
                         "text": "Tiefes Loch"
                     }
-                    """.formatted(MELDER_ID);
+                    """.formatted(MELDER_ID, STADT_ID);
 
             mvc.perform(post(URL)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -193,17 +205,18 @@ class MeldungControllerTest {
         void akzeptiertBetreffMitMaximalerLaenge() throws Exception {
             String betreff = "a".repeat(100);
             when(service.reicheMeldungEin(new ReicheMeldungEinCommand(
-                    MELDER_ID, Kategorie.VERKEHR, betreff, "Tiefes Loch")))
+                    MELDER_ID, STADT_ID, Kategorie.VERKEHR, betreff, "Tiefes Loch")))
                     .thenReturn(meldung(MELDUNG_ID, Status.EINGEREICHT, null, null));
 
             String body = """
                     {
                         "melderId": "%s",
+                        "stadtId": "%s",
                         "kategorie": "VERKEHR",
                         "betreff": "%s",
                         "text": "Tiefes Loch"
                     }
-                    """.formatted(MELDER_ID, betreff);
+                    """.formatted(MELDER_ID, STADT_ID, betreff);
 
             mvc.perform(post(URL)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -217,11 +230,12 @@ class MeldungControllerTest {
             String body = """
                     {
                         "melderId": "%s",
+                        "stadtId": "%s",
                         "kategorie": "VERKEHR",
                         "betreff": "%s",
                         "text": "Tiefes Loch"
                     }
-                    """.formatted(MELDER_ID, "a".repeat(101));
+                    """.formatted(MELDER_ID, STADT_ID, "a".repeat(101));
 
             mvc.perform(post(URL)
                             .contentType(MediaType.APPLICATION_JSON)

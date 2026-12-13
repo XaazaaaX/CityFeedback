@@ -6,14 +6,17 @@ import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BearbeiterRepository;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,8 +33,18 @@ class JpaBearbeiterRepositoryTest {
     @Autowired
     private BearbeiterRepository repository;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    @BeforeEach
+    void legeStadtAn() {
+        jdbc.update("INSERT INTO stadt (id, name) VALUES (?, ?)", STADT_ID, "Teststadt");
+    }
+
     private Bearbeiter neuerBearbeiter(String email) {
-        return Bearbeiter.erstelleBearbeiter("Muster", "Max", email, "Bauamt");
+        return Bearbeiter.erstelleBearbeiter("Muster", "Max", email, "Bauamt", STADT_ID);
     }
 
     @Test
@@ -79,6 +92,7 @@ class JpaBearbeiterRepositoryTest {
         assertEquals("Max", geladen.get().getVorname().value());
         assertEquals("max.muster@stadt.de", geladen.get().getEmail().value());
         assertEquals("Bauamt", geladen.get().getAbteilung().name());
+        assertEquals(STADT_ID, geladen.get().getStadtId());
     }
 
     @Test

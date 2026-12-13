@@ -25,8 +25,9 @@ public class NutzerLoginService {
     public Optional<NutzerIdentitaet> findeNutzerMitEmail(String email) {
         Email nutzerEmail = Email.of(email);
         Optional<NutzerIdentitaet> buerger = buergerRepository.findByEmail(nutzerEmail)
-                .map(nutzer -> new NutzerIdentitaet(nutzer.getId().value(), NutzerRolle.BUERGER));
+                .map(nutzer -> new NutzerIdentitaet(nutzer.getId().value(), NutzerRolle.BUERGER, null));
         return buerger.or(() -> bearbeiterRepository.findByEmail(nutzerEmail)
-                .map(nutzer -> new NutzerIdentitaet(nutzer.getId().value(), NutzerRolle.BEARBEITER)));
+                .map(nutzer -> new NutzerIdentitaet(nutzer.getId().value(), NutzerRolle.BEARBEITER,
+                        nutzer.getStadtId())));
     }
 }

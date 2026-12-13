@@ -19,7 +19,8 @@ public record BearbeiterAusgabeDto(
         @Schema(example = "anna.schmidt@stadt.de")
         String email,
         @Schema(example = "Tiefbauamt")
-        String abteilung) {
+        String abteilung,
+        UUID stadtId) {
 
     public static BearbeiterAusgabeDto von(Bearbeiter bearbeiter) {
         return new BearbeiterAusgabeDto(
@@ -27,6 +28,7 @@ public record BearbeiterAusgabeDto(
                 bearbeiter.getNachname().value(),
                 bearbeiter.getVorname().value(),
                 bearbeiter.getEmail().value(),
-                bearbeiter.getAbteilung().name());
+                bearbeiter.getAbteilung().name(),
+                bearbeiter.getStadtId());
     }
 }

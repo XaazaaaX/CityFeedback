@@ -48,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BenachrichtigungIntegrationTest {
 
     private static final UUID BEARBEITER = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+    private static final UUID STADT = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @Autowired
     private MeldungService meldungService;
@@ -67,6 +68,7 @@ class BenachrichtigungIntegrationTest {
 
     @BeforeEach
     void logMitschneiden() {
+        jdbc.update("INSERT INTO stadt (id, name) VALUES (?, ?)", STADT, "Teststadt");
         logger = (Logger) LoggerFactory.getLogger(BenachrichtigungLoggingAspect.class);
         log = new ListAppender<>();
         log.start();
@@ -78,10 +80,12 @@ class BenachrichtigungIntegrationTest {
         logger.detachAppender(log);
         jdbc.update("DELETE FROM benachrichtigung WHERE empfaenger_id = ?", melder);
         jdbc.update("DELETE FROM meldung WHERE melder_id = ?", melder);
+        jdbc.update("DELETE FROM stadt WHERE id = ?", STADT);
     }
 
     private Meldung einreichen() {
-        return meldungService.reicheMeldungEin(new ReicheMeldungEinCommand(melder, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule"));
+        return meldungService.reicheMeldungEin(new ReicheMeldungEinCommand(
+                melder, STADT, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule"));
     }
 
     private Set<BenachrichtigungsArt> arten() {

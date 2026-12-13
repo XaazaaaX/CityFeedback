@@ -15,7 +15,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,14 +50,21 @@ public class MeldungController {
     }
 
     @GetMapping
-    @Operation(summary = "Alle Meldungen abrufen", description = "Gibt alle Meldungen zurück, optional gefiltert nach melderId.")
+    @Operation(summary = "Meldungen abrufen",
+            description = "Filtert nach Bürger-Id oder Stadt-Id. Eine ungefilterte Abfrage ist nicht erlaubt.")
     @ApiResponse(responseCode = "200", description = "Liste aller Meldungen")
     public List<MeldungAusgabeDto> alleMeldungen(
             @Parameter(description = "Optional: Id des Bürgers zur Filterung")
-            @RequestParam(required = false) UUID melderId) {
-        List<Meldung> ergebnis = (melderId != null)
+            @RequestParam(required = false) UUID melderId,
+            @Parameter(description = "Id der Stadt zur Filterung für Mitarbeitende")
+            @RequestParam(required = false) UUID stadtId) {
+        if ((melderId == null) == (stadtId == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Genau einer der Parameter melderId oder stadtId muss angegeben werden.");
+        }
+        List<Meldung> ergebnis = melderId != null
                 ? service.findeMeldungenZuBuerger(melderId)
-                : service.alleMeldungen();
+                : service.findeMeldungenZuStadt(stadtId);
         return ergebnis.stream()
                 .map(MeldungAusgabeDto::von)
                 .toList();

@@ -11,9 +11,11 @@ public record NutzerLoginAusgabeDto(
         @Schema(description = "Id des Nutzers")
         UUID id,
         @Schema(description = "Rolle des Nutzers", example = "BUERGER")
-        NutzerRolle rolle) {
+        NutzerRolle rolle,
+        @Schema(description = "Id der Stadt für Mitarbeitende")
+        UUID stadtId) {
 
     public static NutzerLoginAusgabeDto von(NutzerIdentitaet identitaet) {
-        return new NutzerLoginAusgabeDto(identitaet.id(), identitaet.rolle());
+        return new NutzerLoginAusgabeDto(identitaet.id(), identitaet.rolle(), identitaet.stadtId());
     }
 }

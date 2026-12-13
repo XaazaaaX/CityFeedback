@@ -58,18 +58,19 @@ class BearbeiterControllerTest {
     private static final UUID JONAS_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID MAX_ID = UUID.fromString("00000000-0000-0000-0000-000000000007");
     private static final UUID UNBEKANNT_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private static final Bearbeiter ANNA = bearbeiter(ANNA_ID, "Schmidt", "Anna", "anna.schmidt@stadt.de", "Tiefbauamt");
     private static final Bearbeiter JONAS = bearbeiter(JONAS_ID, "Müller", "Jonas", "jonas.mueller@stadt.de", "Umweltamt");
     private static final Bearbeiter MAX = bearbeiter(MAX_ID, "Muster", "Max", "max@stadt.de", "Bauamt");
 
     private static final BearbeiterEingabeDto EINGABE =
-            new BearbeiterEingabeDto("Muster", "Max", "max@stadt.de", "Bauamt");
+            new BearbeiterEingabeDto("Muster", "Max", "max@stadt.de", "Bauamt", STADT_ID);
 
     /** Bearbeiter mit fester Id, damit die Antworten vorhersagbar sind. */
     private static Bearbeiter bearbeiter(UUID id, String nachname, String vorname, String email, String abteilung) {
         return Bearbeiter.rekonstruiere(Id.of(id), Nachname.of(nachname), Vorname.of(vorname),
-                Email.of(email), Abteilung.of(abteilung));
+                Email.of(email), Abteilung.of(abteilung), STADT_ID);
     }
 
     @Mock
@@ -86,8 +87,8 @@ class BearbeiterControllerTest {
 
     private static String json(String nachname, String vorname, String email, String abteilung) {
         return """
-                {"nachname": %s, "vorname": %s, "email": %s, "abteilung": %s}
-                """.formatted(wert(nachname), wert(vorname), wert(email), wert(abteilung));
+                {"nachname": %s, "vorname": %s, "email": %s, "abteilung": %s, "stadtId": "%s"}
+                """.formatted(wert(nachname), wert(vorname), wert(email), wert(abteilung), STADT_ID);
     }
 
     private static String json(BearbeiterEingabeDto e) {
@@ -177,7 +178,8 @@ class BearbeiterControllerTest {
         @Test
         @DisplayName("201 mit Location-Header und angelegtem Bearbeiter")
         void angelegt() throws Exception {
-            when(service.legeBearbeiterAn(new LegeBearbeiterAnCommand("Muster", "Max", "max@stadt.de", "Bauamt")))
+            when(service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                    "Muster", "Max", "max@stadt.de", "Bauamt", STADT_ID)))
                     .thenReturn(MAX);
 
             mvc.perform(post(URL)
@@ -192,7 +194,8 @@ class BearbeiterControllerTest {
         @Test
         @DisplayName("gibt die Eingabe unverändert als Command an den Service weiter")
         void eingabeWeitergegeben() throws Exception {
-            BearbeiterEingabeDto roh = new BearbeiterEingabeDto(" Muster ", " Max ", " Max@Stadt.DE ", " Bauamt ");
+            BearbeiterEingabeDto roh = new BearbeiterEingabeDto(
+                    " Muster ", " Max ", " Max@Stadt.DE ", " Bauamt ", STADT_ID);
             when(service.legeBearbeiterAn(any())).thenReturn(MAX);
 
             mvc.perform(post(URL)
@@ -201,7 +204,7 @@ class BearbeiterControllerTest {
                     .andExpect(status().isCreated());
 
             verify(service).legeBearbeiterAn(
-                    new LegeBearbeiterAnCommand(" Muster ", " Max ", " Max@Stadt.DE ", " Bauamt "));
+                    new LegeBearbeiterAnCommand(" Muster ", " Max ", " Max@Stadt.DE ", " Bauamt ", STADT_ID));
         }
 
         @Test
@@ -318,8 +321,10 @@ class BearbeiterControllerTest {
         @Test
         @DisplayName("200 mit geändertem Bearbeiter, Id und Eingabe gehen als Command an den Service")
         void geaendert() throws Exception {
-            AendereBearbeiterCommand command = new AendereBearbeiterCommand(ANNA_ID, "Muster", "Max", "max@stadt.de", "Bauamt");
-            when(service.aendereBearbeiter(command)).thenReturn(bearbeiter(ANNA_ID, "Muster", "Max", "max@stadt.de", "Bauamt"));
+            AendereBearbeiterCommand command = new AendereBearbeiterCommand(
+                    ANNA_ID, "Muster", "Max", "max@stadt.de", "Bauamt", STADT_ID);
+            when(service.aendereBearbeiter(command))
+                    .thenReturn(bearbeiter(ANNA_ID, "Muster", "Max", "max@stadt.de", "Bauamt"));
 
             mvc.perform(put(URL + "/" + ANNA_ID)
                             .contentType(MediaType.APPLICATION_JSON)

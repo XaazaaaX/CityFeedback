@@ -30,6 +30,7 @@ final class MeldungMapper {
         return new MeldungJpaEntity(
                 meldung.getId().value(),
                 meldung.getMelderId(),
+                meldung.getStadtId(),
                 meldung.getBearbeiterId(),
                 meldung.getKategorie().name(),
                 meldung.getStatus().name(),
@@ -59,6 +60,7 @@ final class MeldungMapper {
                 Kategorie.valueOf(entity.getKategorie()),
                 Status.valueOf(entity.getStatus()),
                 entity.getMelderId(),
+                entity.getStadtId(),
                 entity.getBearbeiterId(),
                 kommentare);
     }

@@ -22,7 +22,8 @@ final class BearbeiterMapper {
                 bearbeiter.getNachname().value(),
                 bearbeiter.getVorname().value(),
                 bearbeiter.getEmail().value(),
-                bearbeiter.getAbteilung().name());
+                bearbeiter.getAbteilung().name(),
+                bearbeiter.getStadtId());
     }
 
     /**
@@ -35,6 +36,7 @@ final class BearbeiterMapper {
                 Nachname.of(entity.getNachname()),
                 Vorname.of(entity.getVorname()),
                 Email.of(entity.getEmail()),
-                Abteilung.of(entity.getAbteilung()));
+                Abteilung.of(entity.getAbteilung()),
+                entity.getStadtId());
     }
 }

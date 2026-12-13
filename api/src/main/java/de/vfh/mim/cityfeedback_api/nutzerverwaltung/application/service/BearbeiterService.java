@@ -55,7 +55,8 @@ public class BearbeiterService {
                 command.nachname(),
                 command.vorname(),
                 email.value(),
-                command.abteilung());
+                command.abteilung(),
+                command.stadtId());
         repository.save(bearbeiter);
         return bearbeiter;
     }

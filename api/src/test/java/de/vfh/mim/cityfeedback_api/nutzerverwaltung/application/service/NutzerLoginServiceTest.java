@@ -32,6 +32,7 @@ class NutzerLoginServiceTest {
     private static final Email EMAIL = Email.of("max@example.com");
     private static final UUID BUERGER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID BEARBEITER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @Mock
     private BuergerRepository buergerRepository;
@@ -62,7 +63,7 @@ class NutzerLoginServiceTest {
 
         Optional<NutzerIdentitaet> identitaet = service.findeNutzerMitEmail(EMAIL.value());
 
-        assertEquals(Optional.of(new NutzerIdentitaet(BEARBEITER_ID, NutzerRolle.BEARBEITER)), identitaet);
+        assertEquals(Optional.of(new NutzerIdentitaet(BEARBEITER_ID, NutzerRolle.BEARBEITER, STADT_ID)), identitaet);
         verify(buergerRepository).findByEmail(EMAIL);
     }
 
@@ -97,6 +98,7 @@ class NutzerLoginServiceTest {
                 Nachname.of("Mustermann"),
                 Vorname.of("Max"),
                 EMAIL,
-                Abteilung.of("Bauamt"));
+                Abteilung.of("Bauamt"),
+                STADT_ID);
     }
 }

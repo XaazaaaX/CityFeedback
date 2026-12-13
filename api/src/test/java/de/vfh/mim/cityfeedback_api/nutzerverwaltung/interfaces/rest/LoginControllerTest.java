@@ -29,6 +29,7 @@ class LoginControllerTest {
     private static final String URL = "/api/login";
     private static final String EMAIL = "max@example.com";
     private static final UUID NUTZER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @Mock
     private NutzerLoginService service;
@@ -59,13 +60,14 @@ class LoginControllerTest {
     @Test
     void gibtIdentitaetDesBearbeiterNutzersZurueck() throws Exception {
         when(service.findeNutzerMitEmail(EMAIL))
-                .thenReturn(Optional.of(new NutzerIdentitaet(NUTZER_ID, NutzerRolle.BEARBEITER)));
+                .thenReturn(Optional.of(new NutzerIdentitaet(NUTZER_ID, NutzerRolle.BEARBEITER, STADT_ID)));
 
         mvc.perform(post(URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + EMAIL + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rolle").value("BEARBEITER"));
+                .andExpect(jsonPath("$.rolle").value("BEARBEITER"))
+                .andExpect(jsonPath("$.stadtId").value(STADT_ID.toString()));
     }
 
     @Test

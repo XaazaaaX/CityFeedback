@@ -25,4 +25,6 @@ public interface MeldungRepository {
      * Findet alle Meldungen eines Bürgers anhand seiner UUID.
      */
     List<Meldung> findByMelderId(UUID melderId);
+
+    List<Meldung> findByStadtId(UUID stadtId);
 }

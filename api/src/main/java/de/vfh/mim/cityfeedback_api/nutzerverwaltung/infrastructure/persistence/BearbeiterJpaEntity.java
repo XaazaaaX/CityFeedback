@@ -32,16 +32,21 @@ public class BearbeiterJpaEntity {
     @Column(nullable = false, length = 100)
     private String abteilung;
 
+    @Column(name = "stadt_id", nullable = false)
+    private UUID stadtId;
+
     /** Für JPA. */
     protected BearbeiterJpaEntity() {
     }
 
-    public BearbeiterJpaEntity(UUID id, String nachname, String vorname, String email, String abteilung) {
+    public BearbeiterJpaEntity(UUID id, String nachname, String vorname, String email, String abteilung,
+                               UUID stadtId) {
         this.id = id;
         this.nachname = nachname;
         this.vorname = vorname;
         this.email = email;
         this.abteilung = abteilung;
+        this.stadtId = stadtId;
     }
 
     public UUID getId() {
@@ -62,5 +67,9 @@ public class BearbeiterJpaEntity {
 
     public String getAbteilung() {
         return abteilung;
+    }
+
+    public UUID getStadtId() {
+        return stadtId;
     }
 }

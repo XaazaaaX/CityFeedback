@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.http.MediaType;
@@ -36,21 +37,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BearbeiterControllerIntegrationTest {
 
     private static final String URL = "/api/bearbeiter";
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @Autowired
     private WebApplicationContext context;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
+        jdbc.update("INSERT INTO stadt (id, name) VALUES (?, ?)", STADT_ID, "Teststadt");
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
     }
 
     private static String json(String nachname, String vorname, String email, String abteilung) {
         return """
-                {"nachname": %s, "vorname": %s, "email": %s, "abteilung": %s}
-                """.formatted(wert(nachname), wert(vorname), wert(email), wert(abteilung));
+                {"nachname": %s, "vorname": %s, "email": %s, "abteilung": %s, "stadtId": "%s"}
+                """.formatted(wert(nachname), wert(vorname), wert(email), wert(abteilung), STADT_ID);
     }
 
     private static String wert(String s) {
@@ -105,7 +111,8 @@ class BearbeiterControllerIntegrationTest {
                     .andExpect(jsonPath("$.nachname").value("Muster"))
                     .andExpect(jsonPath("$.vorname").value("Max"))
                     .andExpect(jsonPath("$.email").value("einzeln@stadt.de"))
-                    .andExpect(jsonPath("$.abteilung").value("Bauamt"));
+                    .andExpect(jsonPath("$.abteilung").value("Bauamt"))
+                    .andExpect(jsonPath("$.stadtId").value(STADT_ID.toString()));
         }
 
         @Test
@@ -144,7 +151,8 @@ class BearbeiterControllerIntegrationTest {
                     .andExpect(jsonPath("$.nachname").value("Muster"))
                     .andExpect(jsonPath("$.vorname").value("Max"))
                     .andExpect(jsonPath("$.email").value("max.neu@stadt.de"))
-                    .andExpect(jsonPath("$.abteilung").value("Bauamt"));
+                    .andExpect(jsonPath("$.abteilung").value("Bauamt"))
+                    .andExpect(jsonPath("$.stadtId").value(STADT_ID.toString()));
         }
 
         @Test
@@ -195,6 +203,18 @@ class BearbeiterControllerIntegrationTest {
             mvc.perform(post(URL)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(json("Muster", "Max", "fehlt@stadt.de", null)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("400 bei fehlender Stadtzuordnung")
+        void fehlendeStadt() throws Exception {
+            mvc.perform(post(URL)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"nachname":"Muster","vorname":"Max",
+                                     "email":"ohne.stadt@stadt.de","abteilung":"Bauamt"}
+                                    """))
                     .andExpect(status().isBadRequest());
         }
 

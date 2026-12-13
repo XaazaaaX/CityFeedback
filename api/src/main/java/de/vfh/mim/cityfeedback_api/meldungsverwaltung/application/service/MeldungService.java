@@ -53,9 +53,15 @@ public class MeldungService {
         return repository.findByMelderId(melderId);
     }
 
+    @Transactional(readOnly = true)
+    public List<Meldung> findeMeldungenZuStadt(UUID stadtId) {
+        return repository.findByStadtId(stadtId);
+    }
+
     public Meldung reicheMeldungEin(ReicheMeldungEinCommand command) {
         Meldung meldung = Meldung.erstelleMeldung(
                 command.melderId(),
+                command.stadtId(),
                 command.kategorie(),
                 command.betreff(),
                 command.text());

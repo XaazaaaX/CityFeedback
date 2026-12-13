@@ -5,6 +5,7 @@ import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.command.LegeBear
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
@@ -28,13 +29,16 @@ public record BearbeiterEingabeDto(
         String email,
         @Schema(example = "Bauamt", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank @Size(max = 100)
-        String abteilung) {
+        String abteilung,
+        @Schema(description = "Id der Stadt", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull
+        UUID stadtId) {
 
     public LegeBearbeiterAnCommand alsAnlegenCommand() {
-        return new LegeBearbeiterAnCommand(nachname, vorname, email, abteilung);
+        return new LegeBearbeiterAnCommand(nachname, vorname, email, abteilung, stadtId);
     }
 
     public AendereBearbeiterCommand alsAendernCommand(UUID id) {
-        return new AendereBearbeiterCommand(id, nachname, vorname, email, abteilung);
+        return new AendereBearbeiterCommand(id, nachname, vorname, email, abteilung, stadtId);
     }
 }

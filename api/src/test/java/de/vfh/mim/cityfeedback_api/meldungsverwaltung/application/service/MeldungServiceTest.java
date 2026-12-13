@@ -47,6 +47,11 @@ class MeldungServiceTest {
         public List<Meldung> findByMelderId(UUID melderId) {
             return meldungen.stream().filter(m -> m.getMelderId().equals(melderId)).toList();
         }
+
+        @Override
+        public List<Meldung> findByStadtId(UUID stadtId) {
+            return meldungen.stream().filter(m -> m.getStadtId().equals(stadtId)).toList();
+        }
     }
 
     private RepositoryImSpeicher repository;
@@ -56,6 +61,8 @@ class MeldungServiceTest {
     private static final UUID MELDER_2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID BEARBEITER_1 = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final UUID BEARBEITER_2 = UUID.fromString("00000000-0000-0000-0000-000000000004");
+    private static final UUID STADT_1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID STADT_2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
     private Meldung basisMeldung;
 
@@ -64,7 +71,7 @@ class MeldungServiceTest {
         repository = new RepositoryImSpeicher();
         service = new MeldungService(repository, event -> { });
         basisMeldung = service.reicheMeldungEin(new ReicheMeldungEinCommand(
-                MELDER_1, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule"));
+                MELDER_1, STADT_1, Kategorie.VERKEHR, "Schlagloch", "Vor der Schule"));
     }
 
     @Test
@@ -96,7 +103,7 @@ class MeldungServiceTest {
     @DisplayName("findeMeldungenZuBuerger filtert nach melderId")
     void findeMeldungenZuBuerger() {
         service.reicheMeldungEin(new ReicheMeldungEinCommand(
-                MELDER_2, Kategorie.UMWELT, "Müllablagerung", "Im Stadtpark"));
+                MELDER_2, STADT_2, Kategorie.UMWELT, "Müllablagerung", "Im Stadtpark"));
 
         List<Meldung> buerger1Meldungen = service.findeMeldungenZuBuerger(MELDER_1);
         List<Meldung> buerger2Meldungen = service.findeMeldungenZuBuerger(MELDER_2);
@@ -108,10 +115,20 @@ class MeldungServiceTest {
     }
 
     @Test
+    @DisplayName("findeMeldungenZuStadt filtert Meldungen nach der Stadt")
+    void findeMeldungenZuStadt() {
+        Meldung zweiteStadt = service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_2, Kategorie.UMWELT, "Müllablagerung", "Im Stadtpark"));
+
+        assertEquals(List.of(basisMeldung), service.findeMeldungenZuStadt(STADT_1));
+        assertEquals(List.of(zweiteStadt), service.findeMeldungenZuStadt(STADT_2));
+    }
+
+    @Test
     @DisplayName("reicheMeldungEin speichert neue Meldung im Status EINGEREICHT")
     void reicheMeldungEinErfolgreich() {
         Meldung m = service.reicheMeldungEin(new ReicheMeldungEinCommand(
-                MELDER_1, Kategorie.INFRASTRUKTUR, "Laterne defekt", "Flackert nachts"));
+                MELDER_1, STADT_1, Kategorie.INFRASTRUKTUR, "Laterne defekt", "Flackert nachts"));
 
         assertNotNull(m.getId());
         assertEquals(Status.EINGEREICHT, m.getStatus());

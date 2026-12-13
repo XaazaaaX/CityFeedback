@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MeldungTest {
 
     private static final UUID MELDER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID STADT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID BEARBEITER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final String BETREFF = "Schlagloch in der Hauptstraße";
     private static final String TEXT = "Großes Schlagloch vor Hausnummer 12.";
@@ -27,10 +28,11 @@ class MeldungTest {
         @Test
         @DisplayName("erzeugt Meldung im Status EINGEREICHT mit neuer Id")
         void erzeugtGueltigeMeldung() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.INFRASTRUKTUR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.INFRASTRUKTUR, BETREFF, TEXT);
 
             assertNotNull(meldung.getId());
             assertEquals(MELDER_ID, meldung.getMelderId());
+            assertEquals(STADT_ID, meldung.getStadtId());
             assertNull(meldung.getBearbeiterId());
             assertEquals(Kategorie.INFRASTRUKTUR, meldung.getKategorie());
             assertEquals(Status.EINGEREICHT, meldung.getStatus());
@@ -43,8 +45,8 @@ class MeldungTest {
         @Test
         @DisplayName("vergibt jeder neuen Meldung eine eigene Id")
         void neueIdJeMeldung() {
-            Meldung a = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
-            Meldung b = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung a = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung b = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
 
             assertNotEquals(a.getId(), b.getId());
             assertNotEquals(a, b);
@@ -54,22 +56,24 @@ class MeldungTest {
         @DisplayName("lehnt null-Werte bei Pflichtfeldern ab")
         void lehntNullWerteAb() {
             assertThrows(NullPointerException.class, () ->
-                    Meldung.erstelleMeldung(null, Kategorie.VERKEHR, BETREFF, TEXT));
+                    Meldung.erstelleMeldung(null, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT));
             assertThrows(NullPointerException.class, () ->
-                    Meldung.erstelleMeldung(MELDER_ID, null, BETREFF, TEXT));
+                    Meldung.erstelleMeldung(MELDER_ID, null, Kategorie.VERKEHR, BETREFF, TEXT));
             assertThrows(NullPointerException.class, () ->
-                    Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, null, TEXT));
+                    Meldung.erstelleMeldung(MELDER_ID, STADT_ID, null, BETREFF, TEXT));
             assertThrows(NullPointerException.class, () ->
-                    Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, null));
+                    Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, null, TEXT));
+            assertThrows(NullPointerException.class, () ->
+                    Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, null));
         }
 
         @Test
         @DisplayName("lehnt leeren Betreff oder Text ab")
         void lehntLeerenInhaltAb() {
             assertThrows(IllegalArgumentException.class, () ->
-                    Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, "   ", TEXT));
+                    Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, "   ", TEXT));
             assertThrows(IllegalArgumentException.class, () ->
-                    Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, ""));
+                    Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, ""));
         }
     }
 
@@ -80,7 +84,7 @@ class MeldungTest {
         @Test
         @DisplayName("bearbeiterZuweisen setzt Status auf IN_BEARBEITUNG und speichert bearbeiterId")
         void bearbeiterZuweisenErfolgreich() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
 
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
 
@@ -91,7 +95,7 @@ class MeldungTest {
         @Test
         @DisplayName("bearbeiterZuweisen mit null wirft NullPointerException")
         void bearbeiterZuweisenNull() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
 
             assertThrows(NullPointerException.class, () -> meldung.bearbeiterZuweisen(null));
         }
@@ -99,7 +103,7 @@ class MeldungTest {
         @Test
         @DisplayName("hebeBearbeiterZuordnungAuf setzt vor dem ersten Kommentar auf EINGEREICHT zurück")
         void hebtZuordnungVorKommentarAuf() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
 
             meldung.hebeBearbeiterZuordnungAuf();
@@ -111,7 +115,7 @@ class MeldungTest {
         @Test
         @DisplayName("hebeBearbeiterZuordnungAuf behält nach Kommentierung Status und Kommentare")
         void hebtZuordnungNachKommentarAuf() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
             meldung.kommentieren(BEARBEITER_ID, "Stand", "Wird geprüft.");
 
@@ -132,10 +136,10 @@ class MeldungTest {
         @Test
         @DisplayName("hebeBearbeiterZuordnungAuf lehnt fehlende oder abgeschlossene Zuordnungen ab")
         void hebtKeineUngueltigeZuordnungAuf() {
-            Meldung nichtZugeordnet = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung nichtZugeordnet = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             assertThrows(IllegalStateException.class, nichtZugeordnet::hebeBearbeiterZuordnungAuf);
 
-            Meldung erledigt = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung erledigt = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             erledigt.bearbeiterZuweisen(BEARBEITER_ID);
             erledigt.kommentieren(BEARBEITER_ID, "Fertig", "Abgeschlossen.");
             erledigt.erledigen();
@@ -148,7 +152,7 @@ class MeldungTest {
         @Test
         @DisplayName("kommentieren setzt Status auf KOMMENTIERT und fügt Kommentar hinzu")
         void kommentierenErfolgreich() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
 
             meldung.kommentieren(BEARBEITER_ID, "Bearbeitungsstand", "Wird morgen repariert.");
@@ -165,7 +169,7 @@ class MeldungTest {
         @Test
         @DisplayName("mehrfaches Kommentieren bleibt im Status KOMMENTIERT")
         void mehrfachKommentieren() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
             meldung.kommentieren(BEARBEITER_ID, "Stand 1", "Prüfung läuft.");
             meldung.kommentieren(BEARBEITER_ID, "Stand 2", "Material bestellt.");
@@ -177,7 +181,7 @@ class MeldungTest {
         @Test
         @DisplayName("erledigen setzt Status auf ERLEDIGT")
         void erledigenErfolgreich() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
             meldung.kommentieren(BEARBEITER_ID, "Fertig", "Schlagloch gefüllt.");
 
@@ -189,7 +193,7 @@ class MeldungTest {
         @Test
         @DisplayName("ablehnen setzt Status auf ABGELEHNT")
         void ablehnenErfolgreich() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             meldung.bearbeiterZuweisen(BEARBEITER_ID);
             meldung.kommentieren(BEARBEITER_ID, "Nicht zuständig", "Privatgrundstück.");
 
@@ -201,7 +205,7 @@ class MeldungTest {
         @Test
         @DisplayName("ungültige Statuswechsel werfen IllegalStateException")
         void unzulaessigeUebergaenge() {
-            Meldung neu = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung neu = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
 
             // Direkt von EINGEREICHT auf KOMMENTIERT, ERLEDIGT oder ABGELEHNT ist unzulässig
             assertThrows(IllegalStateException.class, () ->
@@ -234,7 +238,7 @@ class MeldungTest {
             Kommentar k = Kommentar.rekonstruiere("Info", "In Arbeit", zeitpunkt, BEARBEITER_ID);
 
             Meldung meldung = Meldung.rekonstruiere(id, inhalt, Kategorie.UMWELT, Status.KOMMENTIERT,
-                    MELDER_ID, BEARBEITER_ID, List.of(k));
+                    MELDER_ID, STADT_ID, BEARBEITER_ID, List.of(k));
 
             assertEquals(id, meldung.getId());
             assertEquals(inhalt, meldung.getInhalt());
@@ -254,9 +258,9 @@ class MeldungTest {
         @Test
         @DisplayName("Identität basiert nur auf Id")
         void identitaetBasiertAufId() {
-            Meldung a = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung a = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
             Meldung b = Meldung.rekonstruiere(a.getId(), a.getInhalt(), Kategorie.SONSTIGES,
-                    Status.ABGELEHNT, UUID.randomUUID(), null, new ArrayList<>());
+                    Status.ABGELEHNT, UUID.randomUUID(), STADT_ID, null, new ArrayList<>());
 
             assertEquals(a, b);
             assertEquals(a.hashCode(), b.hashCode());
@@ -265,7 +269,7 @@ class MeldungTest {
         @Test
         @DisplayName("equals Sonderfälle")
         void equalsSonderfaelle() {
-            Meldung m = Meldung.erstelleMeldung(MELDER_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            Meldung m = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
 
             assertEquals(m, m);
             assertNotEquals(null, m);

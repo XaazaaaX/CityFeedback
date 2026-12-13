@@ -583,6 +583,12 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 ├── CityfeedbackApiApplication.java
 ├── config/                          Querschnitt (z. B. OpenAPI/Swagger)
 │
+├── stadtverwaltung/                 Bounded Context (Generic)
+│   ├── domain/                      Stadt-Entität, Id und Repository
+│   ├── application/                 StadtService
+│   ├── infrastructure/              JPA-Persistenz und Testdaten
+│   └── interfaces/rest/             StadtController (GET /api/staedte)
+│
 ├── nutzerverwaltung/                Bounded Context (Generic)
 │   ├── domain/                      frameworkfrei
 │   │   ├── model/
@@ -661,7 +667,7 @@ sequenceDiagram
 - **Kein doppeltes Event beim Kommentieren:** Der erste Kommentar ändert auch den Status auf `KOMMENTIERT`. Dafür entsteht nur `MeldungKommentiert`, damit der Bürger nicht zwei Nachrichten für denselben Vorgang erhält.
 - **Rekonstruieren erzeugt keine Events:** Beim Laden aus der Datenbank (`Meldung.rekonstruiere`) entsteht kein Event, weil Laden kein fachliches Ereignis ist.
 
-**REST-Schnittstelle:** `GET /api/benachrichtigungen?empfaengerId={uuid}`, `GET /api/benachrichtigungen/ungelesen/anzahl?empfaengerId={uuid}` und `PUT /api/benachrichtigungen/{id}/gelesen`.
+**REST-Schnittstellen:** Städte werden über `GET /api/staedte` geladen. Jede neue Meldung enthält eine `stadtId`; Mitarbeiterkonten sind ebenfalls einer Stadt zugeordnet, deren `stadtId` die Login-Antwort bereitstellt. `GET /api/meldungen` erfordert genau einen Filter: `melderId` für Bürger oder `stadtId` für die Mitarbeiteransicht. Benachrichtigungen: `GET /api/benachrichtigungen?empfaengerId={uuid}`, `GET /api/benachrichtigungen/ungelesen/anzahl?empfaengerId={uuid}` und `PUT /api/benachrichtigungen/{id}/gelesen`.
 
 ## AOP-Analyse
 

@@ -20,6 +20,7 @@ public record MeldungAusgabeDto(
         @Schema(description = "Id des meldenden Bürgers (UUID)",
         example = "11111111-1111-1111-1111-111111111111")
         UUID melderId,
+        UUID stadtId,
         @Schema(description = "Id des zugewiesenen Bearbeiters (UUID, null wenn noch nicht zugewiesen)",
         example = "33333333-3333-3333-3333-333333333333")
         UUID bearbeiterId,
@@ -41,6 +42,7 @@ public record MeldungAusgabeDto(
         return new MeldungAusgabeDto(
                 meldung.getId().value(),
                 meldung.getMelderId(),
+                meldung.getStadtId(),
                 meldung.getBearbeiterId(),
                 meldung.getKategorie(),
                 meldung.getStatus(),

@@ -9,6 +9,7 @@ import java.util.UUID;
  */
 public record ReicheMeldungEinCommand(
         UUID melderId,
+        UUID stadtId,
         Kategorie kategorie,
         String betreff,
         String text
