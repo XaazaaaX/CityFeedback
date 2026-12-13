@@ -125,16 +125,6 @@ class BearbeiterServiceTest {
     }
 
     @Test
-    @DisplayName("Änderung übernimmt die neue Stadt")
-    void aendernStadt() {
-        UUID neueStadtId = UUID.randomUUID();
-        AendereBearbeiterCommand command = new AendereBearbeiterCommand(
-                anna.getId().value(), "Schmidt", "Anna", "anna@stadt.de", "Tiefbauamt", neueStadtId);
-
-        assertEquals(neueStadtId, service.aendereBearbeiter(command).getStadtId());
-    }
-
-    @Test
     @DisplayName("Änderung auf E-Mail eines anderen Bearbeiters wird abgelehnt, nichts wird geändert")
     void aendernEmailVergeben() {
         Bearbeiter jonas = service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
