@@ -15,6 +15,7 @@ export interface MeldungKommentar {
 export interface Meldung {
   id: string;
   melderId: string;
+  stadtId: string;
   bearbeiterId: string | null;
   kategorie: Meldungskategorie;
   status: string;
@@ -25,6 +26,7 @@ export interface Meldung {
 }
 
 export interface NeueMeldung {
+  stadtId: string;
   kategorie: Meldungskategorie;
   betreff: string;
   text: string;
@@ -48,8 +50,8 @@ export class MeldungenService {
     return this.http.get<Meldung>(`${this.apiUrl}/${meldungId}`);
   }
 
-  findeAlleMeldungen(): Observable<Meldung[]> {
-    return this.http.get<Meldung[]>(this.apiUrl);
+  findeMeldungenFuerStadt(stadtId: string): Observable<Meldung[]> {
+    return this.http.get<Meldung[]>(this.apiUrl, { params: { stadtId } });
   }
 
   erstelleMeldung(melderId: string, meldung: NeueMeldung): Observable<Meldung> {

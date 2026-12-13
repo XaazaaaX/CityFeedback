@@ -23,6 +23,7 @@ describe('MeldungenService', () => {
 
   it('sendet eine neue Meldung einschließlich Bürger-Id an die API', () => {
     const data = {
+      stadtId: 'Potsdam',
       kategorie: 'VERKEHR' as const,
       betreff: 'Schlagloch',
       text: 'Ein tiefes Schlagloch.'
@@ -54,10 +55,13 @@ describe('MeldungenService', () => {
     request.flush([]);
   });
 
-  it('lädt alle Meldungen für die Mitarbeiteransicht', () => {
-    service.findeAlleMeldungen().subscribe();
+  it('lädt Meldungen gefiltert nach der Stadt für die Mitarbeiteransicht', () => {
+    service.findeMeldungenFuerStadt('Potsdam').subscribe();
 
-    const request = http.expectOne('/api/meldungen');
+    const request = http.expectOne((req) =>
+      req.url === '/api/meldungen'
+      && req.params.get('stadtId') === 'Potsdam'
+    );
     expect(request.request.method).toBe('GET');
     request.flush([]);
   });

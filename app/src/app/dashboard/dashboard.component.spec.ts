@@ -8,12 +8,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Benachrichtigung, BenachrichtigungenService } from '../benachrichtigungen.service';
 import { Meldung, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
+import { StaedteService } from '../staedte.service';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
+  const findeAlleMeldungen = vi.fn();
   const meldungenService = {
     findeMeldungenFuerBuerger: vi.fn(),
-    findeAlleMeldungen: vi.fn(),
+    findeAlleMeldungen,
+    findeMeldungenFuerStadt: findeAlleMeldungen,
     findeMeldung: vi.fn(),
     erstelleMeldung: vi.fn(),
     weiseBearbeiterZu: vi.fn(),
@@ -24,12 +27,14 @@ describe('DashboardComponent', () => {
   const sessionService = { getCurrentUser: vi.fn() };
   const router = { navigate: vi.fn() };
   const benachrichtigungenService = { ladeBenachrichtigungen: vi.fn() };
+  const staedteService = { ladeStaedte: vi.fn() };
   let queryParamMap: BehaviorSubject<ParamMap>;
   let component: DashboardComponent;
 
   beforeEach(() => {
     vi.resetAllMocks();
     benachrichtigungenService.ladeBenachrichtigungen.mockReturnValue(of([]));
+    staedteService.ladeStaedte.mockReturnValue(of([{ id: 'stadt-1', name: 'Potsdam' }]));
     queryParamMap = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
@@ -37,6 +42,7 @@ describe('DashboardComponent', () => {
         { provide: SessionService, useValue: sessionService },
         { provide: Router, useValue: router },
         { provide: BenachrichtigungenService, useValue: benachrichtigungenService },
+        { provide: StaedteService, useValue: staedteService },
         { provide: ActivatedRoute, useValue: { queryParamMap } },
         { provide: ChangeDetectorRef, useValue: { detectChanges: vi.fn() } }
       ]
@@ -47,7 +53,7 @@ describe('DashboardComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('lädt für Bürger nur eigene Meldungen und ermöglicht deren Übermittlung', () => {
-    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER', stadtId: null };
     const existingReport = report('meldung-1', user.id, null, '2026-12-05T12:00:00');
     const olderReport = report('meldung-alt', user.id, null, '2026-12-05T09:00:00');
     const newReport = report('meldung-2', user.id, null, '2026-12-05T15:00:00');
@@ -64,10 +70,11 @@ describe('DashboardComponent', () => {
 
     expect(component.istBuerger).toBe(true);
     expect(meldungenService.findeMeldungenFuerBuerger).toHaveBeenCalledWith(user.id);
-    expect(meldungenService.findeAlleMeldungen).not.toHaveBeenCalled();
+    expect(meldungenService.findeMeldungenFuerStadt).not.toHaveBeenCalled();
     expect(component.eigeneMeldungen).toEqual([existingReport, olderReport]);
 
     component.kategorie = 'VERKEHR';
+    component.stadtId = 'stadt-1';
     component.betreff = 'Schlagloch';
     component.text = 'Ein tiefes Schlagloch auf der Straße.';
     const form = {
@@ -78,6 +85,7 @@ describe('DashboardComponent', () => {
     component.reicheMeldungEin(form);
 
     expect(meldungenService.erstelleMeldung).toHaveBeenCalledWith(user.id, {
+      stadtId: 'stadt-1',
       kategorie: 'VERKEHR',
       betreff: 'Schlagloch',
       text: 'Ein tiefes Schlagloch auf der Straße.'
@@ -93,6 +101,7 @@ describe('DashboardComponent', () => {
   it('zeigt keine selbst erzeugte Erfolgsmeldung, wenn die API keine Eingangsbestätigung liefert', () => {
     const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
     component.nutzer = user;
+    component.stadtId = 'stadt-1';
     component.kategorie = 'VERKEHR';
     component.betreff = 'Schlagloch';
     component.text = 'Text';
@@ -127,7 +136,7 @@ describe('DashboardComponent', () => {
   });
 
   it('reagiert für Bearbeiter nicht auf Meldungs-Parameter aus Benachrichtigungen', () => {
-    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER' });
+    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
     meldungenService.findeAlleMeldungen.mockReturnValue(of([]));
     queryParamMap.next(convertToParamMap({ meldung: 'meldung-1' }));
 
@@ -137,7 +146,7 @@ describe('DashboardComponent', () => {
   });
 
   it('zeigt Mitarbeitern eigene Zuordnungen und nicht zugewiesene Meldungen, aber keinen Erstellen-Button', () => {
-    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     const assignedToUser = report('meldung-1', 'buerger-1', user.id, '2026-12-05T10:00:00');
     const commentedAssignedToUser = {
       ...report('meldung-8', 'buerger-8', user.id, '2026-12-05T11:00:00'),
@@ -171,7 +180,7 @@ describe('DashboardComponent', () => {
 
     expect(component.istBearbeiter).toBe(true);
     expect(component.istBuerger).toBe(false);
-    expect(meldungenService.findeAlleMeldungen).toHaveBeenCalledOnce();
+    expect(meldungenService.findeMeldungenFuerStadt).toHaveBeenCalledWith(user.stadtId);
     expect(component.zugeordneteMeldungen)
       .toEqual([newerAssignedToUser, commentedAssignedToUser, assignedToUser]);
     expect(component.abgeschlosseneMeldungen).toEqual([rejectedAssignedToUser, completedAssignedToUser]);
@@ -246,7 +255,7 @@ describe('DashboardComponent', () => {
   });
 
   it('zeigt Mitarbeitern beide optisch getrennten Meldungsbereiche ohne Erstellen-Button', () => {
-    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER' });
+    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
     meldungenService.findeAlleMeldungen.mockReturnValue(of([]));
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
@@ -292,7 +301,7 @@ describe('DashboardComponent', () => {
   });
 
   it('ordnet ein Ticket dem angemeldeten Bearbeiter zu und verschiebt es in dessen Liste', () => {
-    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     const unassigned = report('meldung-1', 'buerger-1', null);
     const assigned = { ...unassigned, bearbeiterId: user.id, status: 'IN_BEARBEITUNG' };
     sessionService.getCurrentUser.mockReturnValue(user);
@@ -318,7 +327,7 @@ describe('DashboardComponent', () => {
   });
 
   it('zeigt Mitarbeitern Meldungsdetails ohne Bürgerdaten oder technische IDs', () => {
-    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     const assigned = {
       ...report('interne-meldungs-id', 'interne-buerger-id', user.id),
       betreff: 'Schlagloch vor der Schule',
@@ -352,7 +361,7 @@ describe('DashboardComponent', () => {
   });
 
   it('gibt eine eigene Zuordnung frei und verschiebt die Meldung in die offenen Meldungen', () => {
-    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     const assigned = {
       ...report('meldung-1', 'buerger-1', user.id),
       status: 'IN_BEARBEITUNG'
@@ -378,7 +387,7 @@ describe('DashboardComponent', () => {
   });
 
   it('sendet Kommentare für zugewiesene Meldungen des angemeldeten Bearbeiters', () => {
-    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     const assigned = report('meldung-1', 'buerger-1', user.id);
     const updated = {
       ...assigned,
@@ -414,7 +423,7 @@ describe('DashboardComponent', () => {
   ] as const)(
     '%s und verschiebt sie in die abgeschlossenen Meldungen',
     (_beschreibung, status: MeldungsEndstatus, buttonText) => {
-      const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+      const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
       const assigned = { ...report('meldung-status', 'buerger-1', user.id), status: 'KOMMENTIERT' };
       const updated = { ...assigned, status };
       sessionService.getCurrentUser.mockReturnValue(user);
@@ -443,7 +452,7 @@ describe('DashboardComponent', () => {
   );
 
   it('verhindert Statusänderungen bei nicht kommentierten oder fremd zugewiesenen Meldungen', () => {
-    component.nutzer = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    component.nutzer = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     component.ausgewaehlteMeldung = report('meldung-1', 'buerger-1', 'bearbeiter-1');
     component.aendereStatus('ERLEDIGT');
 
@@ -523,6 +532,7 @@ describe('DashboardComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.textContent).toContain('Bitte wählen Sie eine Kategorie.');
+    expect(fixture.nativeElement.textContent).toContain('Bitte wählen Sie die betroffene Stadt.');
     expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie einen Betreff ein.');
     expect(fixture.nativeElement.textContent).toContain('Bitte geben Sie den Text der Meldung ein.');
     expect(meldungenService.erstelleMeldung).not.toHaveBeenCalled();
@@ -574,6 +584,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.formularAnzeigen = true;
     fixture.componentInstance.kategorie = 'VERKEHR';
+    fixture.componentInstance.stadtId = 'stadt-1';
     fixture.componentInstance.betreff = 'Schlagloch';
     fixture.componentInstance.text = 'Beschreibung';
 
@@ -590,7 +601,7 @@ describe('DashboardComponent', () => {
     ['kommentieren', 500, 'Die Aktion konnte nicht gespeichert werden.'],
     ['abschließen', 500, 'Die Aktion konnte nicht gespeichert werden.']
   ])('zeigt bei einem Fehler beim Aktionstyp "%s" eine Fehlermeldung', (aktion, status, message) => {
-    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     const meldung = report(
       'meldung-1',
       'buerger-1',
@@ -629,6 +640,7 @@ describe('DashboardComponent', () => {
   it('sendet keine Meldung, wenn Betreff oder Meldungstext nur Leerzeichen enthält', () => {
     sessionService.getCurrentUser.mockReturnValue({ id: 'buerger-1', rolle: 'BUERGER' });
     component.nutzer = { id: 'buerger-1', rolle: 'BUERGER' };
+    component.stadtId = 'stadt-1';
     component.kategorie = 'VERKEHR';
     component.betreff = '   ';
     component.text = 'Text';
@@ -640,6 +652,7 @@ describe('DashboardComponent', () => {
 
   it('sendet keine Meldung, wenn der Betreff länger als 100 Zeichen ist', () => {
     component.nutzer = { id: 'buerger-1', rolle: 'BUERGER' };
+    component.stadtId = 'stadt-1';
     component.kategorie = 'VERKEHR';
     component.betreff = 'a'.repeat(101);
     component.text = 'Text';
@@ -650,9 +663,10 @@ describe('DashboardComponent', () => {
   });
 
   it('akzeptiert einen Betreff mit genau 100 Zeichen', () => {
-    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
+    const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER', stadtId: null };
     const betreff = 'a'.repeat(100);
     component.nutzer = user;
+    component.stadtId = 'stadt-1';
     component.kategorie = 'VERKEHR';
     component.betreff = betreff;
     component.text = 'Text';
@@ -661,6 +675,7 @@ describe('DashboardComponent', () => {
     component.reicheMeldungEin({ invalid: false, resetForm: vi.fn() });
 
     expect(meldungenService.erstelleMeldung).toHaveBeenCalledWith(user.id, {
+      stadtId: 'stadt-1',
       kategorie: 'VERKEHR',
       betreff,
       text: 'Text'
@@ -697,7 +712,7 @@ describe('DashboardComponent', () => {
   }
 
   it('verhindert das Freigeben fremder oder abgeschlossener Zuordnungen', () => {
-    component.nutzer = { id: 'bearbeiter-1', rolle: 'BEARBEITER' };
+    component.nutzer = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
     component.ausgewaehlteMeldung = report('meldung-fremd', 'buerger-1', 'bearbeiter-2');
     component.hebeZuordnungAuf();
 
@@ -719,6 +734,7 @@ describe('DashboardComponent', () => {
     return {
       id,
       melderId,
+      stadtId: 'stadt-1',
       bearbeiterId,
       kategorie: 'VERKEHR',
       status: 'EINGEREICHT',

@@ -7,6 +7,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { BenachrichtigungenService } from '../benachrichtigungen.service';
 import { Meldung, Meldungskategorie, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
+import { Stadt, StaedteService } from '../staedte.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -21,6 +22,7 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly benachrichtigungenService = inject(BenachrichtigungenService);
+  private readonly staedteService = inject(StaedteService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -34,12 +36,14 @@ export class DashboardComponent implements OnInit {
 
   nutzer: NutzerSitzung | null = null;
   eigeneMeldungen: Meldung[] = [];
+  staedte: Stadt[] = [];
   zugeordneteMeldungen: Meldung[] = [];
   abgeschlosseneMeldungen: Meldung[] = [];
   offeneMeldungen: Meldung[] = [];
   ausgewaehlteMeldung: Meldung | null = null;
   formularAnzeigen = false;
   kategorie: Meldungskategorie | '' = '';
+  stadtId: string | null = null;
   betreff = '';
   text = '';
   kommentarBetreff = '';
@@ -233,6 +237,7 @@ export class DashboardComponent implements OnInit {
 
     this.ladeMeldungen(this.nutzer);
     if (this.istBuerger) {
+      this.ladeStaedte();
       this.beobachteMeldungAusBenachrichtigung();
     }
   }
@@ -243,13 +248,15 @@ export class DashboardComponent implements OnInit {
     this.successMessage = '';
     const betreff = this.betreff.trim();
     const text = this.text.trim();
-    if (form.invalid || !this.istBuerger || this.nutzer === null || this.kategorie === ''
+    if (form.invalid || !this.istBuerger || this.nutzer === null || this.stadtId === null
+      || this.kategorie === ''
       || betreff === '' || betreff.length > this.maxBetreffLaenge || text === '') {
       return;
     }
 
     this.isSubmitting = true;
     this.meldungenService.erstelleMeldung(this.nutzer.id, {
+      stadtId: this.stadtId,
       kategorie: this.kategorie,
       betreff,
       text
@@ -260,6 +267,7 @@ export class DashboardComponent implements OnInit {
         this.formErrorMessage = '';
         this.isSubmitting = false;
         this.submitted = false;
+        this.stadtId = null;
         this.kategorie = '';
         this.betreff = '';
         this.text = '';
@@ -272,6 +280,19 @@ export class DashboardComponent implements OnInit {
           ? 'Das Backend ist derzeit nicht erreichbar.'
           : 'Die Meldung konnte nicht gespeichert werden.';
         this.isSubmitting = false;
+        this.changeDetectorRef.detectChanges();
+      }
+    });
+  }
+
+  private ladeStaedte(): void {
+    this.staedteService.ladeStaedte().subscribe({
+      next: (staedte) => {
+        this.staedte = staedte;
+        this.changeDetectorRef.detectChanges();
+      },
+      error: () => {
+        this.errorMessage = 'Städte konnten nicht geladen werden.';
         this.changeDetectorRef.detectChanges();
       }
     });
@@ -329,9 +350,14 @@ export class DashboardComponent implements OnInit {
   private ladeMeldungen(nutzer: NutzerSitzung): void {
     this.isLoading = true;
     this.errorMessage = '';
+    if (nutzer.rolle === 'BEARBEITER' && !nutzer.stadtId) {
+      this.errorMessage = 'Für Ihr Konto ist keine Stadt hinterlegt.';
+      this.isLoading = false;
+      return;
+    }
     const meldungen$ = nutzer.rolle === 'BUERGER'
       ? this.meldungenService.findeMeldungenFuerBuerger(nutzer.id)
-      : this.meldungenService.findeAlleMeldungen();
+      : this.meldungenService.findeMeldungenFuerStadt(nutzer.stadtId!);
 
     meldungen$.subscribe({
       next: (meldungen) => {

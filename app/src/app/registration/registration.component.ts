@@ -43,7 +43,7 @@ export class RegistrationComponent {
       email: this.email
     }).subscribe({
       next: (buerger) => {
-        this.sessionService.setCurrentUser({ id: buerger.id, rolle: 'BUERGER' });
+        this.sessionService.setCurrentUser({ id: buerger.id, rolle: 'BUERGER', stadtId: null });
         this.confirmationMessage = 'Registrierung erfolgreich.';
         this.isSubmitting = false;
         this.submitted = false;

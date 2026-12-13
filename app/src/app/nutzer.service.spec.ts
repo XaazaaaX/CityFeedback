@@ -54,7 +54,7 @@ describe('NutzerService', () => {
     expect(request.request.method).toBe('GET');
     request.flush([{ id: 'buerger-1', email: 'MAX@example.com' }]);
 
-    expect(user).toEqual({ id: 'buerger-1', rolle: 'BUERGER' });
+    expect(user).toEqual({ id: 'buerger-1', rolle: 'BUERGER', stadtId: null });
     http.expectNone('/api/bearbeiter');
   });
 
@@ -66,9 +66,9 @@ describe('NutzerService', () => {
     http.expectOne('/api/buerger').flush([]);
     const request = http.expectOne('/api/bearbeiter');
     expect(request.request.method).toBe('GET');
-    request.flush([{ id: 'bearbeiter-1', email: 'mitarbeiter@example.com' }]);
+    request.flush([{ id: 'bearbeiter-1', email: 'mitarbeiter@example.com', stadtId: 'stadt-1' }]);
 
-    expect(user).toEqual({ id: 'bearbeiter-1', rolle: 'BEARBEITER' });
+    expect(user).toEqual({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
   });
 
   it('lehnt eine negative Login-Antwort ab, ohne Legacy-Nutzerlisten zu laden', () => {

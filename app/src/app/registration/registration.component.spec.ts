@@ -50,7 +50,11 @@ describe('RegistrationComponent', () => {
       email: 'max@example.com'
     });
     expect(form.resetForm).toHaveBeenCalledOnce();
-    expect(sessionService.setCurrentUser).toHaveBeenCalledWith({ id: 'buerger-id', rolle: 'BUERGER' });
+    expect(sessionService.setCurrentUser).toHaveBeenCalledWith({
+      id: 'buerger-id',
+      rolle: 'BUERGER',
+      stadtId: null
+    });
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
     expect(component.confirmationMessage).toBe('Registrierung erfolgreich.');
     expect(component.isSubmitting).toBe(false);

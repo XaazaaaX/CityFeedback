@@ -39,6 +39,24 @@
                 <p class="field-error" role="alert">{{ formErrorMessage }}</p>
               }
               <div class="form-field">
+                <label for="city">Stadt</label>
+                <select
+                  id="city"
+                  name="city"
+                  [(ngModel)]="stadtId"
+                  #cityInput="ngModel"
+                  required
+                >
+                  <option [ngValue]="null" disabled>Bitte wählen</option>
+                  @for (stadt of staedte; track stadt.id) {
+                    <option [value]="stadt.id">{{ stadt.name }}</option>
+                  }
+                </select>
+                @if (submitted && cityInput.hasError('required')) {
+                  <p class="field-error">Bitte wählen Sie die betroffene Stadt.</p>
+                }
+              </div>
+              <div class="form-field">
                 <label for="category">Kategorie</label>
                 <select
                   id="category"

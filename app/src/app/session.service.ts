@@ -5,6 +5,7 @@ export type NutzerRolle = 'BUERGER' | 'BEARBEITER';
 export interface NutzerSitzung {
   id: string;
   rolle: NutzerRolle;
+  stadtId?: string | null;
 }
 
 export function isNutzerSitzung(value: unknown): value is NutzerSitzung {
@@ -12,8 +13,17 @@ export function isNutzerSitzung(value: unknown): value is NutzerSitzung {
     return false;
   }
 
-  return typeof value.id === 'string'
-    && (value.rolle === 'BUERGER' || value.rolle === 'BEARBEITER');
+  if (typeof value.id !== 'string') {
+    return false;
+  }
+
+  if (value.rolle === 'BUERGER') {
+    return !('stadtId' in value) || value.stadtId === null;
+  }
+
+  return value.rolle === 'BEARBEITER'
+    && 'stadtId' in value
+    && typeof value.stadtId === 'string';
 }
 
 const SESSION_KEY = 'cityfeedback.nutzer';

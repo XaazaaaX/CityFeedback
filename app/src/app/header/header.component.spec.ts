@@ -76,7 +76,8 @@ describe('HeaderComponent', () => {
   it('zeigt Logout für eine bereits gespeicherte Sitzung', () => {
     sessionStorage.setItem('cityfeedback.nutzer', JSON.stringify({
       id: 'bearbeiter-1',
-      rolle: 'BEARBEITER'
+      rolle: 'BEARBEITER',
+      stadtId: 'stadt-1'
     }));
 
     const fixture = TestBed.createComponent(HeaderComponent);
@@ -91,7 +92,7 @@ describe('HeaderComponent', () => {
     const fixture = TestBed.createComponent(HeaderComponent);
     const sessionService = TestBed.inject(SessionService);
 
-    sessionService.setCurrentUser({ id: 'bearbeiter-1', rolle: 'BEARBEITER' });
+    sessionService.setCurrentUser({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-notification-bell')).toBeNull();
 

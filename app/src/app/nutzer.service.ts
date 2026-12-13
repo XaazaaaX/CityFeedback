@@ -16,6 +16,7 @@ export interface BuergerRegistrierungErgebnis {
 interface NutzerKonto {
   id: string;
   email: string;
+  stadtId?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -49,15 +50,19 @@ export class NutzerService {
       switchMap((buerger) => {
         const gefundenerBuerger = buerger.find((nutzer) => nutzer.email.toLowerCase() === normalisierteEmail);
         if (gefundenerBuerger) {
-          return of({ id: gefundenerBuerger.id, rolle: 'BUERGER' as const });
+          return of({ id: gefundenerBuerger.id, rolle: 'BUERGER' as const, stadtId: null });
         }
 
         return this.http.get<NutzerKonto[]>(`${this.apiUrl}/bearbeiter`).pipe(
           switchMap((bearbeiter) => {
             const gefundenerBearbeiter = bearbeiter
               .find((nutzer) => nutzer.email.toLowerCase() === normalisierteEmail);
-            return gefundenerBearbeiter
-              ? of({ id: gefundenerBearbeiter.id, rolle: 'BEARBEITER' as const })
+            return gefundenerBearbeiter && gefundenerBearbeiter.stadtId
+              ? of({
+                id: gefundenerBearbeiter.id,
+                rolle: 'BEARBEITER' as const,
+                stadtId: gefundenerBearbeiter.stadtId
+              })
               : throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' }));
           })
         );
