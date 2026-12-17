@@ -96,6 +96,14 @@ public class Meldung {
     // --- Fachmethoden -------------------------------------------------------
 
     /**
+     * Prüft, ob die Meldung noch offen ist (also weder {@link Status#ERLEDIGT}
+     * noch {@link Status#ABGELEHNT}).
+     */
+    public boolean istOffen() {
+        return !this.status.istAbgeschlossen();
+    }
+
+    /**
      * Weist einen Bearbeiter zu. Eingereichte Meldungen wechseln zu
      * {@link Status#IN_BEARBEITUNG}; kommentierte Meldungen behalten ihren Status.
      *

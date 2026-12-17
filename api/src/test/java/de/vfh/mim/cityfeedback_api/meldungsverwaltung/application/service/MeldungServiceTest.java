@@ -66,6 +66,9 @@ class MeldungServiceTest {
 
     private Meldung basisMeldung;
 
+    /**
+     * Es existiert mindestens eine offene Meldung zu Beginn der Tests
+     */
     @BeforeEach
     void setUp() {
         repository = new RepositoryImSpeicher();
@@ -81,6 +84,25 @@ class MeldungServiceTest {
 
         assertEquals(1, alle.size());
         assertEquals(basisMeldung, alle.getFirst());
+    }
+
+    @Test
+    @DisplayName("alleOffenenMeldungen liefert alle nicht abgeschlossenen Meldungen")
+    void alleOffenenMeldungen() {
+        //erstellt eine zweite Meldung, die direkt abgeschlossen wird!
+        Meldung erledigteMeldung = service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_1, Kategorie.UMWELT, "Müllablagerung", "Im Park"));
+        service.weiseBearbeiterZu(new WeiseBearbeiterZuCommand(
+                erledigteMeldung.getId().value(), BEARBEITER_1));
+        service.fuegeKommentarHinzu(new FuegeKommentarHinzuCommand(
+                erledigteMeldung.getId().value(), BEARBEITER_1, "Erledigt", "Wurde entfernt."));
+        service.aendereStatus(new AendereMeldungStatusCommand(
+                erledigteMeldung.getId().value(), Status.ERLEDIGT));
+
+        List<Meldung> alleOffenen = service.alleOffenenMeldungen();
+
+        assertEquals(1, alleOffenen.size());
+        assertEquals(basisMeldung, alleOffenen.getFirst());
     }
 
     @Test

@@ -31,4 +31,11 @@ public enum Status {
             case ERLEDIGT, ABGELEHNT -> false;
         };
     }
+
+    /**
+     * Prüft, ob der Status ERLEDIGT oder ABGELEHNT ist
+     */
+    public boolean istAbgeschlossen() {
+        return this == ERLEDIGT || this == ABGELEHNT;
+    }
 }

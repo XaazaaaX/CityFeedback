@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Anwendungsservice für Meldungen (Bounded Context: Meldungsverwaltung).
@@ -41,6 +42,17 @@ public class MeldungService {
     @Transactional(readOnly = true)
     public List<Meldung> alleMeldungen() {
         return repository.findAll();
+    }
+
+    /**
+     * Funktionaler Stil - Gab es vorher nicht, daher kein Vorher/Nacher vergleich!
+     */
+    @Transactional(readOnly = true)
+    public List<Meldung> alleOffenenMeldungen() {
+        return repository.findAll()
+                .stream()
+                .filter(Meldung::istOffen)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
