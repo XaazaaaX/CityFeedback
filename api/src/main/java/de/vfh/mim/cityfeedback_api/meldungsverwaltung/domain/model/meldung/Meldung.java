@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungEingereicht;
@@ -112,19 +113,28 @@ public class Meldung {
      */
     public void bearbeiterZuweisen(UUID bearbeiterId) {
         Objects.requireNonNull(bearbeiterId, "BearbeiterId darf nicht null sein.");
-        Status alterStatus = null;
-        if (status == Status.KOMMENTIERT) {
-            if (this.bearbeiterId != null) {
-                throw new IllegalStateException("Meldung ist bereits einem Bearbeiter zugeordnet.");
-            }
-        } else {
-            alterStatus = wechsleStatus(Status.IN_BEARBEITUNG);
-        }
+        Optional<Status> alterStatus = statuswechselBeiZuweisung();
         this.bearbeiterId = bearbeiterId;
         // Event nur bei echtem Statuswechsel (nicht beim erneuten Zuweisen einer kommentierten Meldung)
-        if (alterStatus != null) {
-            registriereStatuswechsel(alterStatus);
+        alterStatus.ifPresent(this::registriereStatuswechsel);
+    }
+
+    /**
+     * Liefert den alten Status, wenn die Zuweisung einen Statuswechsel auslöst.
+     * Kommentierte Meldungen behalten ihren Status (leeres Optional), dürfen aber
+     * nur ohne bestehenden Bearbeiter neu zugewiesen werden.
+     *
+     * @throws IllegalStateException wenn bereits ein Bearbeiter zugeordnet ist oder
+     *                               der Status den Wechsel nicht erlaubt
+     */
+    private Optional<Status> statuswechselBeiZuweisung() {
+        if (status == Status.KOMMENTIERT) {
+            if (hatBearbeiter()) {
+                throw new IllegalStateException("Meldung ist bereits einem Bearbeiter zugeordnet.");
+            }
+            return Optional.empty();
         }
+        return Optional.of(wechsleStatus(Status.IN_BEARBEITUNG));
     }
 
     /**
@@ -135,9 +145,8 @@ public class Meldung {
      * @throws IllegalStateException wenn keine Zuordnung besteht oder die Meldung abgeschlossen ist
      */
     public void hebeBearbeiterZuordnungAuf() {
-        if (bearbeiterId == null) {
-            throw new IllegalStateException("Meldung ist keinem Bearbeiter zugeordnet.");
-        }
+        zugewiesenerBearbeiter()
+                .orElseThrow(() -> new IllegalStateException("Meldung ist keinem Bearbeiter zugeordnet."));
         if (status != Status.KOMMENTIERT) {
             wechsleStatus(Status.EINGEREICHT);
         }
@@ -241,6 +250,20 @@ public class Meldung {
 
     public UUID getBearbeiterId() {
         return bearbeiterId;
+    }
+
+    /**
+     * Zugewiesener Bearbeiter; leer, wenn die Meldung niemandem zugeordnet ist.
+     */
+    public Optional<UUID> zugewiesenerBearbeiter() {
+        return Optional.ofNullable(bearbeiterId);
+    }
+
+    /**
+     * Prüft, ob der Meldung ein Bearbeiter zugeordnet ist.
+     */
+    public boolean hatBearbeiter() {
+        return zugewiesenerBearbeiter().isPresent();
     }
 
     /**

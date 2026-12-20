@@ -1,5 +1,7 @@
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung;
 
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungEvent;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungStatusGeaendert;
 import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -8,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -274,6 +277,119 @@ class MeldungTest {
             assertEquals(m, m);
             assertNotEquals(null, m);
             assertNotEquals("KeineMeldung", m);
+        }
+    }
+
+    @Nested
+    @DisplayName("Bearbeiter-Zuweisung mit Optional (Übung 7, Bereich 3)")
+    class BearbeiterZuweisungOptional {
+
+        private static final UUID ANDERER_BEARBEITER_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
+
+        private Meldung neueMeldung() {
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            meldung.entnehmeDomainEvents();
+            return meldung;
+        }
+
+        /** Zuweisen, kommentieren, Zuordnung aufheben: Status KOMMENTIERT ohne Bearbeiter. */
+        private Meldung kommentiertOhneBearbeiter() {
+            Meldung meldung = neueMeldung();
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+            meldung.kommentieren(BEARBEITER_ID, "Rückfrage", "Bitte Foto nachreichen.");
+            meldung.hebeBearbeiterZuordnungAuf();
+            meldung.entnehmeDomainEvents();
+            return meldung;
+        }
+
+        @Test
+        @DisplayName("neue Meldung hat keinen zugewiesenen Bearbeiter")
+        void zugewiesenerBearbeiterIstLeerBeiNeuerMeldung() {
+            Meldung meldung = neueMeldung();
+
+            assertTrue(meldung.zugewiesenerBearbeiter().isEmpty());
+            assertFalse(meldung.hatBearbeiter());
+        }
+
+        @Test
+        @DisplayName("Zuweisen bei EINGEREICHT wechselt den Status und erzeugt ein Event")
+        void zuweisenBeiEingereichtWechseltStatusUndErzeugtEvent() {
+            Meldung meldung = neueMeldung();
+
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+
+            assertEquals(Status.IN_BEARBEITUNG, meldung.getStatus());
+            assertEquals(Optional.of(BEARBEITER_ID), meldung.zugewiesenerBearbeiter());
+            assertTrue(meldung.hatBearbeiter());
+            List<MeldungEvent> events = meldung.entnehmeDomainEvents();
+            assertEquals(1, events.size());
+            MeldungStatusGeaendert event = assertInstanceOf(MeldungStatusGeaendert.class, events.getFirst());
+            assertEquals("EINGEREICHT", event.alterStatus());
+            assertEquals("IN_BEARBEITUNG", event.neuerStatus());
+        }
+
+        @Test
+        @DisplayName("Zuweisen bei KOMMENTIERT ohne Bearbeiter behält den Status und erzeugt kein Event")
+        void zuweisenBeiKommentiertOhneBearbeiterBehaeltStatusOhneEvent() {
+            Meldung meldung = kommentiertOhneBearbeiter();
+
+            meldung.bearbeiterZuweisen(ANDERER_BEARBEITER_ID);
+
+            assertEquals(Status.KOMMENTIERT, meldung.getStatus());
+            assertEquals(Optional.of(ANDERER_BEARBEITER_ID), meldung.zugewiesenerBearbeiter());
+            assertTrue(meldung.entnehmeDomainEvents().isEmpty());
+        }
+
+        @Test
+        @DisplayName("Zuweisen bei KOMMENTIERT mit Bearbeiter wirft, der alte Bearbeiter bleibt")
+        void zuweisenBeiKommentiertMitBearbeiterWirft() {
+            Meldung meldung = kommentiertOhneBearbeiter();
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+
+            assertThrows(IllegalStateException.class, () -> meldung.bearbeiterZuweisen(ANDERER_BEARBEITER_ID));
+            assertEquals(Optional.of(BEARBEITER_ID), meldung.zugewiesenerBearbeiter());
+        }
+
+        @Test
+        @DisplayName("Zuweisen bei ERLEDIGT wirft und setzt keinen Bearbeiter")
+        void zuweisenBeiErledigtWirftUndSetztKeinenBearbeiter() {
+            Meldung meldung = kommentiertOhneBearbeiter();
+            meldung.erledigen();
+
+            assertThrows(IllegalStateException.class, () -> meldung.bearbeiterZuweisen(BEARBEITER_ID));
+            assertTrue(meldung.zugewiesenerBearbeiter().isEmpty());
+            assertEquals(Status.ERLEDIGT, meldung.getStatus());
+        }
+
+        @Test
+        @DisplayName("Zuweisen mit null wirft NullPointerException")
+        void zuweisenMitNullWirft() {
+            Meldung meldung = neueMeldung();
+
+            assertThrows(NullPointerException.class, () -> meldung.bearbeiterZuweisen(null));
+            assertFalse(meldung.hatBearbeiter());
+        }
+
+        @Test
+        @DisplayName("Aufheben ohne Bearbeiter wirft IllegalStateException")
+        void aufhebenOhneBearbeiterWirft() {
+            Meldung meldung = neueMeldung();
+
+            assertThrows(IllegalStateException.class, meldung::hebeBearbeiterZuordnungAuf);
+            assertEquals(Status.EINGEREICHT, meldung.getStatus());
+        }
+
+        @Test
+        @DisplayName("Aufheben leert den zugewiesenen Bearbeiter")
+        void aufhebenLeertZugewiesenenBearbeiter() {
+            Meldung meldung = neueMeldung();
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+
+            meldung.hebeBearbeiterZuordnungAuf();
+
+            assertTrue(meldung.zugewiesenerBearbeiter().isEmpty());
+            assertFalse(meldung.hatBearbeiter());
+            assertEquals(Status.EINGEREICHT, meldung.getStatus());
         }
     }
 }

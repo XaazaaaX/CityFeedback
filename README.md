@@ -31,6 +31,7 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
 - [Übung 7: Funktionale Programmierkonzepte in der Projektentwicklung](#übung-7-funktionale-programmierkonzepte-in-der-projektentwicklung)
   - [Bereich 1: Offene Meldungen filtern](#bereich-1-offene-meldungen-filtern)
   - [Bereich 2: Auswertung der Meldungen pro Stadt und Status](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)
+  - [Bereich 3: Bearbeiter-Zuweisung mit Optional](#bereich-3-bearbeiter-zuweisung-mit-optional)
 
 
 # Übung 1: Einführung in Git
@@ -878,3 +879,79 @@ Beispiel: Für Stadt A mit zwei eingereichten und einer erledigten Meldung und S
 - **DDD-konform:** Die Auswertung ist ein reiner Domain Service ohne Spring; der `ArchitekturTest` prüft das weiterhin.
 - **Performance:** Gefiltert wird vor der Gruppierung, die Daten werden in einem Durchlauf gruppiert, und `EnumMap`/`EnumSet` sind für Enum-Schlüssel die schnellsten Maps und Mengen.
 - **Tests:** `MeldungsKriteriumTest` (Fabrikmethoden, `und`/`oder`/`nicht`, Lambda als Kriterium), `MeldungsAuswertungTest` (verschachtelte Gruppierung, Enum-Reihenfolge, Filtern vor dem Gruppieren, Summe, häufigste Kategorie inklusive Gleichstand, leere Eingabe) und vier neue Fälle in `MeldungServiceTest` für `erstelleStatistik` (ohne Filter, Stadt und Kategorie, nur offene, kein Treffer).
+
+## Bereich 3: Bearbeiter-Zuweisung mit Optional
+
+### Aktueller Code
+
+In `Meldung.bearbeiterZuweisen` diente `null` als Platzhalter für „kein Statuswechsel“. Die lokale Variable `alterStatus` wurde mit `null` vorbelegt, nur in einem Zweig gesetzt und am Ende mit `!= null` geprüft. Ob ein Bearbeiter zugeordnet ist, wurde technisch über `bearbeiterId != null` bzw. `== null` abgefragt:
+
+```java
+public void bearbeiterZuweisen(UUID bearbeiterId) {
+    Objects.requireNonNull(bearbeiterId, "BearbeiterId darf nicht null sein.");
+    Status alterStatus = null;
+    if (status == Status.KOMMENTIERT) {
+        if (this.bearbeiterId != null) {
+            throw new IllegalStateException("Meldung ist bereits einem Bearbeiter zugeordnet.");
+        }
+    } else {
+        alterStatus = wechsleStatus(Status.IN_BEARBEITUNG);
+    }
+    this.bearbeiterId = bearbeiterId;
+    if (alterStatus != null) {
+        registriereStatuswechsel(alterStatus);
+    }
+}
+
+public void hebeBearbeiterZuordnungAuf() {
+    if (bearbeiterId == null) {
+        throw new IllegalStateException("Meldung ist keinem Bearbeiter zugeordnet.");
+    }
+    // ...
+}
+```
+
+### Überarbeitung
+
+Die Entscheidung über den Statuswechsel steckt jetzt in `statuswechselBeiZuweisung()`, die ein `Optional<Status>` liefert. Das Event wird per Method Reference mit `ifPresent(this::registriereStatuswechsel)` registriert. Neu sind die Abfragen `zugewiesenerBearbeiter()` (liefert `Optional<UUID>`) und `hatBearbeiter()`; `hebeBearbeiterZuordnungAuf` prüft mit `orElseThrow`. Das Feld `bearbeiterId` bleibt eine `UUID`, Optional wird nur an den Methodenschnittstellen verwendet. So funktionieren `getBearbeiterId()`, der Persistenz-Mapper und das REST-DTO unverändert.
+
+```java
+public void bearbeiterZuweisen(UUID bearbeiterId) {
+    Objects.requireNonNull(bearbeiterId, "BearbeiterId darf nicht null sein.");
+    Optional<Status> alterStatus = statuswechselBeiZuweisung();
+    this.bearbeiterId = bearbeiterId;
+    alterStatus.ifPresent(this::registriereStatuswechsel);   // Event nur bei echtem Statuswechsel
+}
+
+private Optional<Status> statuswechselBeiZuweisung() {
+    if (status == Status.KOMMENTIERT) {
+        if (hatBearbeiter()) {
+            throw new IllegalStateException("Meldung ist bereits einem Bearbeiter zugeordnet.");
+        }
+        return Optional.empty();                              // kommentiert: Status bleibt
+    }
+    return Optional.of(wechsleStatus(Status.IN_BEARBEITUNG)); // alter Status für das Event
+}
+
+public void hebeBearbeiterZuordnungAuf() {
+    zugewiesenerBearbeiter()
+            .orElseThrow(() -> new IllegalStateException("Meldung ist keinem Bearbeiter zugeordnet."));
+    // ...
+}
+
+public Optional<UUID> zugewiesenerBearbeiter() {
+    return Optional.ofNullable(bearbeiterId);
+}
+
+public boolean hatBearbeiter() {
+    return zugewiesenerBearbeiter().isPresent();
+}
+```
+
+### Verbesserung
+
+- **„Vielleicht kein Wert“ im Typ:** Ob ein Statuswechsel stattfindet, steht als `Optional<Status>` in der Signatur statt in einer `null`-Konvention. Eine vergessene Null-Prüfung ist nicht mehr möglich.
+- **Keine veränderliche Hilfsvariable:** `alterStatus` wird nicht mehr mit `null` vorbelegt und später überschrieben. Die Methode liest sich als Ablauf: prüfen, zuweisen, Event registrieren.
+- **Fachliche Abfragen:** Aufrufer fragen `hatBearbeiter()` bzw. `zugewiesenerBearbeiter()` statt technisch `!= null`.
+- **Gleiches Verhalten:** Prüfung und Statuswechsel laufen weiterhin vor der Zuweisung; schlägt der Wechsel fehl (z. B. bei `ERLEDIGT`), bleibt der Bearbeiter unverändert. Persistenz und REST-Ausgabe sind nicht betroffen.
+- **Tests:** Die bestehenden Tests zu Zuweisen und Aufheben laufen unverändert. Neu ist in `MeldungTest` der Block `BearbeiterZuweisungOptional` mit acht Fällen: leerer Bearbeiter bei neuer Meldung, Zuweisung bei `EINGEREICHT` mit genau einem Statuswechsel-Event, Zuweisung bei `KOMMENTIERT` ohne Event, Fehler bei bereits zugeordnetem Bearbeiter, bei `ERLEDIGT` und bei `null`, Aufheben ohne Bearbeiter sowie Aufheben, das den Bearbeiter leert.
