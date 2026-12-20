@@ -1,16 +1,26 @@
 # CI/CD-Pipeline für CityFeedback: API (Maven-Projekt unter api/) und UI (Angular-App unter app/)
 #
-#   lint    – Checkstyle über Produktiv- und Testcode
-#   build   – kompiliert, führt alle Tests aus (inkl. ArchUnit), misst die Coverage (JaCoCo)
-#             und erstellt eine Software Bill of Materials (SBOM, CycloneDX)
-#   frontend – Angular-App: Unit-Tests (Vitest) mit Coverage, Produktions-Build und SBOM (CycloneDX)
-#   release-preview – bei PRs und auf dev: semantic-release im Dry-Run, zeigt die nächste
-#             Version und die Release Notes im Job-Summary (es wird nichts veröffentlicht)
-#   release – nur auf main: semantic-release bestimmt anhand der Commit-Messages die nächste
-#             Version, erstellt Git-Tag + GitHub Release (mit Release Notes und JAR)
-#   docker  – baut je ein Docker-Image für API und UI; auf main/dev werden sie nach GHCR gepusht,
-#             nach einem Release zusätzlich mit der Versionsnummer getaggt
-#   docker-release-notes – nach einem Release: beide Images in den Release Notes verlinken
+# Die Jobs bilden eine Kette; jede Stufe startet erst, wenn die vorherige erfolgreich war.
+# Scheitert z. B. der Commit-Lint, laufen weder Tests noch Builds.
+#
+#   1. commitlint      – Commit-Messages nach Conventional Commits (Grundlage für semantic-release)
+#   2. lint            – Checkstyle über Produktiv- und Testcode der API
+#   3. test-api        – API: alle Tests (inkl. ArchUnit) und Coverage (JaCoCo)
+#      test-ui         – UI: Unit-Tests (Vitest) mit Coverage
+#   4. build-api       – API: JAR und Software Bill of Materials (SBOM, CycloneDX)
+#      build-ui        – UI: Produktions-Build und SBOM (CycloneDX)
+#   5. release-preview – bei PRs und auf dev: semantic-release im Dry-Run, zeigt die nächste
+#                        Version und die Release Notes im Job-Summary (es wird nichts veröffentlicht)
+#      release         – nur auf main: semantic-release bestimmt anhand der Commit-Messages die nächste
+#                        Version, erstellt Git-Tag + GitHub Release (mit Release Notes und JAR)
+#   6. docker          – baut je ein Docker-Image für API und UI; auf main/dev werden sie nach GHCR
+#                        gepusht, nach einem Release zusätzlich mit der Versionsnummer getaggt
+#   7. docker-release-notes – nach einem Release: beide Images in den Release Notes verlinken
+#
+# Tests und Builds sind getrennte Jobs, damit im Diagramm sofort sichtbar ist, was scheitert.
+# Der Build kompiliert dafür erneut; Maven- und npm-Cache halten das kurz.
+#
+# Lokal starten lassen sich die Images mit docker-compose.yml bzw. start.sh / start.ps1 (siehe README).
 name: CI/CD
 
 on:
@@ -35,8 +45,71 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Stufe 1: Commit-Lint (Konfiguration: commitlint.config.mjs)
+  # ---------------------------------------------------------------------------
+  # Geprüft wird dort, wo Commits entstehen: in PRs (z. B. feature-Branch -> dev) und bei
+  # direkten Pushes auf dev. Bei PRs dev -> main und Pushes auf main wird die Prüfung
+  # übersprungen (der Job ist trotzdem grün), weil diese Commits schon auf dem Weg nach dev
+  # geprüft wurden und dev ältere Commits von vor der Einführung der Regeln enthält.
+  commitlint:
+    name: Commit-Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prüfung nötig?
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$HEAD_REF" = "dev" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Commit-Lint übersprungen: PR dev -> main (Commits wurden auf dev geprüft)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Commit-Lint übersprungen: Push auf main (Commits wurden im PR geprüft)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout (komplette Historie)
+        if: steps.check.outputs.run == 'true'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Node ${{ env.NODE_VERSION }} einrichten
+        if: steps.check.outputs.run == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: commitlint installieren
+        if: steps.check.outputs.run == 'true'
+        run: npm install --no-save --no-audit --no-fund @commitlint/cli@20 @commitlint/config-conventional@20
+
+      - name: Commits prüfen
+        if: steps.check.outputs.run == 'true'
+        env:
+          FROM: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          TO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Neuer Branch / Force-Push / manueller Start ohne Vorgänger: nur den letzten Commit prüfen
+          if [ -z "$FROM" ] || [ "$FROM" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$FROM^{commit}" 2>/dev/null; then
+            npx commitlint --last --verbose
+          else
+            npx commitlint --from "$FROM" --to "$TO" --verbose
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Stufe 2: Lint
+  # ---------------------------------------------------------------------------
   lint:
     name: Lint (Checkstyle)
+    needs: [commitlint]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -63,8 +136,12 @@ jobs:
         if: always()
         run: python3 ../.github/scripts/ci-summary.py target checkstyle >> "$GITHUB_STEP_SUMMARY"
 
-  build:
-    name: Build & Test
+  # ---------------------------------------------------------------------------
+  # Stufe 3: Tests (API und UI parallel)
+  # ---------------------------------------------------------------------------
+  test-api:
+    name: Test API
+    needs: [lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -82,22 +159,15 @@ jobs:
           cache: maven
           cache-dependency-path: api/pom.xml
 
-      # Checkstyle läuft bereits im Job "lint".
-      # Die SBOM (CycloneDX) entsteht dabei automatisch in der Phase generate-resources.
-      - name: Build, Tests, Coverage & SBOM
+      # Checkstyle lief bereits im Job "lint"; der Coverage-Report entsteht direkt nach den Tests
+      - name: Tests & Coverage
         run: |
           chmod +x mvnw
-          ./mvnw -B -ntp verify -Dcheckstyle.skip
+          ./mvnw -B -ntp test jacoco:report -Dcheckstyle.skip
 
-      - name: SBOM prüfen
-        run: |
-          SBOM=target/classes/META-INF/sbom/application.cdx.json
-          test -s "$SBOM" || { echo "::error::SBOM wurde nicht erzeugt ($SBOM)"; exit 1; }
-          python3 -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['bomFormat']=='CycloneDX'; print('SBOM ok:', len(b.get('components', [])), 'Komponenten')" "$SBOM"
-
-      - name: Zusammenfassung (Tests, Coverage & SBOM)
+      - name: Zusammenfassung (Tests & Coverage)
         if: always()
-        run: python3 ../.github/scripts/ci-summary.py target tests sbom >> "$GITHUB_STEP_SUMMARY"
+        run: python3 ../.github/scripts/ci-summary.py target tests >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test- und Coverage-Berichte hochladen
         if: always()
@@ -109,6 +179,89 @@ jobs:
             api/target/site/jacoco/
           if-no-files-found: ignore
           retention-days: 14
+
+  test-ui:
+    name: Test UI
+    needs: [lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Node ${{ env.NODE_VERSION }} einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Abhängigkeiten installieren
+        run: npm ci --no-audit --no-fund
+
+      - name: Tests & Coverage (Vitest)
+        run: >
+          npx ng test --watch=false
+          --reporters=default --reporters=junit --output-file=test-results/junit.xml
+          --coverage-reporters=html --coverage-reporters=json-summary
+
+      - name: Zusammenfassung (Tests & Coverage)
+        if: always()
+        run: python3 ../.github/scripts/ci-summary.py . ui-tests >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test- und Coverage-Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-reports
+          path: |
+            app/test-results/
+            app/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Stufe 4: Build (erst wenn API- UND UI-Tests grün sind)
+  # ---------------------------------------------------------------------------
+  build-api:
+    name: Build API
+    needs: [test-api, test-ui]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: JDK ${{ env.JAVA_VERSION }} einrichten
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: api/pom.xml
+
+      # Tests und Checkstyle liefen in den vorherigen Stufen.
+      # Die SBOM (CycloneDX) entsteht dabei automatisch in der Phase generate-resources.
+      - name: JAR & SBOM bauen
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp package -DskipTests -Dcheckstyle.skip
+
+      - name: SBOM prüfen
+        run: |
+          SBOM=target/classes/META-INF/sbom/application.cdx.json
+          test -s "$SBOM" || { echo "::error::SBOM wurde nicht erzeugt ($SBOM)"; exit 1; }
+          python3 -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['bomFormat']=='CycloneDX'; print('SBOM ok:', len(b.get('components', [])), 'Komponenten')" "$SBOM"
+
+      - name: Zusammenfassung (SBOM)
+        if: always()
+        run: python3 ../.github/scripts/ci-summary.py target sbom >> "$GITHUB_STEP_SUMMARY"
 
       - name: SBOM hochladen
         if: always()
@@ -127,8 +280,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  frontend:
-    name: Frontend Build & Test (Angular)
+  build-ui:
+    name: Build UI
+    needs: [test-api, test-ui]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -149,12 +303,6 @@ jobs:
         id: deps
         run: npm ci --no-audit --no-fund
 
-      - name: Tests & Coverage (Vitest)
-        run: >
-          npx ng test --watch=false
-          --reporters=default --reporters=junit --output-file=test-results/junit.xml
-          --coverage-reporters=html --coverage-reporters=json-summary
-
       - name: Produktions-Build
         run: npx ng build --configuration production
 
@@ -166,20 +314,9 @@ jobs:
           mkdir -p sbom
           npm sbom --sbom-format=cyclonedx > sbom/ui.cdx.json
 
-      - name: Zusammenfassung (Tests, Coverage & SBOM)
+      - name: Zusammenfassung (SBOM)
         if: always()
-        run: python3 ../.github/scripts/ci-summary.py . ui-tests ui-sbom >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Test- und Coverage-Berichte hochladen
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-test-reports
-          path: |
-            app/test-results/
-            app/coverage/
-          if-no-files-found: ignore
-          retention-days: 14
+        run: python3 ../.github/scripts/ci-summary.py . ui-sbom >> "$GITHUB_STEP_SUMMARY"
 
       - name: SBOM hochladen
         if: always()
@@ -198,8 +335,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # ---------------------------------------------------------------------------
+  # Stufe 5: Release (main) bzw. Release-Vorschau (PRs, dev)
+  # ---------------------------------------------------------------------------
   release-preview:
     name: Release-Vorschau (Dry-Run)
+    needs: [build-api, build-ui]
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -252,7 +393,7 @@ jobs:
   release:
     name: Release (semantic-release)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, build, frontend]
+    needs: [build-api, build-ui]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -305,16 +446,19 @@ jobs:
             echo "## Kein neues Release (keine feat/fix/perf-Commits seit dem letzten Release)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # ---------------------------------------------------------------------------
+  # Stufe 6 und 7: Docker-Images bauen/pushen und im Release verlinken
+  # ---------------------------------------------------------------------------
   docker:
     name: Docker Image (${{ matrix.name }})
-    needs: [lint, build, frontend, release]
-    # Läuft auch, wenn "release" übersprungen wurde (PRs, dev), aber nie nach Fehlern
+    needs: [build-api, build-ui, release, release-preview]
+    # Läuft auch, wenn "release" bzw. "release-preview" übersprungen wurde, aber nie nach Fehlern
     if: >-
       !cancelled()
-      && needs.lint.result == 'success'
-      && needs.build.result == 'success'
-      && needs.frontend.result == 'success'
+      && needs.build-api.result == 'success'
+      && needs.build-ui.result == 'success'
       && needs.release.result != 'failure'
+      && needs.release-preview.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -344,7 +488,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       # main: Version (nach Release), main, latest und sha-<commit>
-      # dev:  nur dev (wird bei jedem Push überschrieben)
+      # dev:  dev (wird bei jedem Push überschrieben) und sha-<commit> (ältere Stände bleiben abrufbar)
       - name: Tags & Labels bestimmen
         id: meta
         uses: docker/metadata-action@v6
@@ -355,7 +499,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }},enable=${{ env.VERSION != '' }}
             type=ref,event=branch
             type=ref,event=pr
-            type=sha,format=short,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=short,enable=${{ github.event_name == 'push' }}
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Bei GHCR anmelden

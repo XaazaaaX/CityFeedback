@@ -17,6 +17,7 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Konzept: Aufbau der Pipeline](#konzept-aufbau-der-pipeline)
   - [Konzept: Continuous Deployment](#konzept-continuous-deployment)
   - [Bonus: Erweiterungen der Pipeline](#bonus-erweiterungen-der-pipeline)
+  - [Anwendung mit Docker starten](#anwendung-mit-docker-starten)
 - [Übung 3: UML & OOD (DDD)](#übung-3-uml--ood-ddd)
   - [Event Storming durchführen](#event-storming-durchführen)
   - [Domain-Modell (grobe Gesamtsicht)](#domain-modell-grobe-gesamtsicht)
@@ -32,6 +33,7 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Bereich 1: Offene Meldungen filtern](#bereich-1-offene-meldungen-filtern)
   - [Bereich 2: Auswertung der Meldungen pro Stadt und Status](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)
   - [Bereich 3: Bearbeiter-Zuweisung mit Optional](#bereich-3-bearbeiter-zuweisung-mit-optional)
+  - [Endpunkte zum Ausprobieren](#endpunkte-zum-ausprobieren)
 
 
 # Übung 1: Einführung in Git
@@ -332,6 +334,39 @@ Wir erweitern den geforderten Rahmen um Linting, Commitlinting, Semantic Release
 | Commitlinting | --- | Einheitliche Commit-Messages nach Conventional Commits |
 | Semantic Release | semantic-release | Automatische Versionierung, Git-Tags und Release Notes |
 | Docker-Image | Docker Buildx, GHCR | Versionierte Images als Grundlage für das Deployment |
+
+## Anwendung mit Docker starten
+
+API und UI lassen sich mit Docker Compose gemeinsam starten, entweder mit den fertigen Images aus der GitHub Container Registry oder lokal aus den Dockerfiles gebaut. Voraussetzung ist Docker mit Compose v2 (z. B. Docker Desktop).
+
+| Variante | Linux / macOS | Windows |
+| :--- | :--- | :--- |
+| Auswahl abfragen | `./start.sh` | `start.bat` (Doppelklick) oder `.\start.ps1` |
+| Images aus der Registry ziehen | `./start.sh pull` | `.\start.ps1 pull` |
+| Bestimmten Tag ziehen (`latest`, `dev`, `1.4.0` ...) | `./start.sh pull dev` | `.\start.ps1 pull dev` |
+| Lokal aus dem Quellcode bauen | `./start.sh build` | `.\start.ps1 build` |
+| Logs ansehen | `./start.sh logs` | `.\start.ps1 logs` |
+| Stoppen | `./start.sh stop` | `.\start.ps1 stop` |
+
+Danach ist die Weboberfläche unter http://localhost:8080 erreichbar, die Swagger UI unter http://localhost:8081/swagger-ui.html und die H2-Konsole unter http://localhost:8081/h2-console. Die UI leitet `/api/**` im Docker-Netz an den Container `api` weiter. Die Daten liegen in H2 im Arbeitsspeicher und gehen beim Neustart der API verloren; mit dem Profil `dev` werden Testdaten geladen.
+
+Die Skripte rufen nur Docker Compose auf, ohne Skript geht es so:
+
+```bash
+# Images aus der Registry
+docker compose pull && docker compose up -d
+# lokal bauen
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# stoppen
+docker compose down
+```
+
+- **`docker-compose.yml`:** API und UI mit den Images `ghcr.io/xaazaaax/cityfeedback-api` und `ghcr.io/xaazaaax/cityfeedback-ui` aus der Pipeline.
+- **`docker-compose.build.yml`:** ergänzt `build` für `api/` und `app/`; die Images heißen dann `cityfeedback-api:local` und `cityfeedback-ui:local`.
+- **Einstellungen:** `CITYFEEDBACK_TAG` (Standard `latest`), `UI_PORT` (`8080`), `API_PORT` (`8081`) und `SPRING_PROFILES_ACTIVE` (`dev`), als Umgebungsvariable oder in einer Datei `.env` im Projektordner.
+- **Private Pakete:** Sind die Images auf GitHub nicht öffentlich, vorher `docker login ghcr.io` mit dem GitHub-Namen und einem Personal Access Token mit `read:packages`.
+- **Apple Silicon / ARM:** Die Pipeline baut nur `linux/amd64`. Das Skript startet die Images dann per Emulation; `build` baut sie dagegen nativ.
+- **Linux / macOS:** Falls `./start.sh` nicht ausführbar ist, einmal `chmod +x start.sh` oder `bash start.sh` verwenden.
 
 
 # Übung 3: UML & OOD (DDD)
@@ -955,3 +990,23 @@ public boolean hatBearbeiter() {
 - **Fachliche Abfragen:** Aufrufer fragen `hatBearbeiter()` bzw. `zugewiesenerBearbeiter()` statt technisch `!= null`.
 - **Gleiches Verhalten:** Prüfung und Statuswechsel laufen weiterhin vor der Zuweisung; schlägt der Wechsel fehl (z. B. bei `ERLEDIGT`), bleibt der Bearbeiter unverändert. Persistenz und REST-Ausgabe sind nicht betroffen.
 - **Tests:** Die bestehenden Tests zu Zuweisen und Aufheben laufen unverändert. Neu ist in `MeldungTest` der Block `BearbeiterZuweisungOptional` mit acht Fällen: leerer Bearbeiter bei neuer Meldung, Zuweisung bei `EINGEREICHT` mit genau einem Statuswechsel-Event, Zuweisung bei `KOMMENTIERT` ohne Event, Fehler bei bereits zugeordnetem Bearbeiter, bei `ERLEDIGT` und bei `null`, Aufheben ohne Bearbeiter sowie Aufheben, das den Bearbeiter leert.
+
+## Endpunkte zum Ausprobieren
+
+Bereich 2 und 3 sind zusätzlich als REST-Endpunkte im `MeldungController` verfügbar und lassen sich über die Swagger UI ausprobieren. Die Statistik nutzt das Bearbeiter-Dashboard, den Bearbeiter-Endpunkt nutzt das Frontend derzeit nicht:
+
+| Endpunkt | Parameter | Antwort |
+| :--- | :--- | :--- |
+| `GET /api/meldungen/statistik` | optional `stadtId`, `kategorie`, `nurOffene` (Standard `false`) | `200` mit `anzahlProStadtUndStatus`, `gesamt` und `haeufigsteKategorie` (`null`, wenn keine Meldung passt) |
+| `GET /api/meldungen/{id}/bearbeiter` | Id der Meldung | `200` mit `bearbeiterId`, `204` ohne zugewiesenen Bearbeiter, `404` bei unbekannter Meldung |
+
+Der Bearbeiter-Endpunkt setzt das `Optional` aus Bereich 3 direkt in die HTTP-Antwort um:
+
+```java
+return service.findeMeldung(id).zugewiesenerBearbeiter()
+        .map(BearbeiterAusgabeDto::new)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.noContent().build());
+```
+
+Getestet werden beide Endpunkte in `MeldungControllerTest` (Statistik ohne und mit allen Filtern, ohne Treffer, unbekannte Kategorie; Bearbeiter vorhanden, nicht vorhanden, Meldung unbekannt).

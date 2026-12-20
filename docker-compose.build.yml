@@ -1,0 +1,24 @@
+# Ergänzung zu docker-compose.yml: beide Images lokal aus den Dockerfiles bauen,
+# statt sie aus der GitHub Container Registry zu ziehen.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# Ports, Umgebungsvariablen usw. kommen aus docker-compose.yml.
+# Die lokal gebauten Images heißen cityfeedback-api:local und cityfeedback-ui:local,
+# damit sie die Images aus der Registry nicht überschreiben.
+
+services:
+  api:
+    image: cityfeedback-api:local
+    build:
+      context: ./api
+      args:
+        # Version der Anwendung; leer = Version aus api/pom.xml (wie in der CI ohne Release)
+        REVISION: ""
+    pull_policy: build
+
+  ui:
+    image: cityfeedback-ui:local
+    build:
+      context: ./app
+    pull_policy: build
