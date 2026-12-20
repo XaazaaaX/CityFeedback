@@ -5,20 +5,18 @@
 #
 #   1. commitlint      – Commit-Messages nach Conventional Commits (Grundlage für semantic-release)
 #   2. lint            – Checkstyle über Produktiv- und Testcode der API
-#   3. test-api        – API: alle Tests (inkl. ArchUnit) und Coverage (JaCoCo)
-#      test-ui         – UI: Unit-Tests (Vitest) mit Coverage
-#   4. build-api       – API: JAR und Software Bill of Materials (SBOM, CycloneDX)
-#      build-ui        – UI: Produktions-Build und SBOM (CycloneDX)
-#   5. release-preview – bei PRs und auf dev: semantic-release im Dry-Run, zeigt die nächste
+#   3. test-api        – API: alle Tests (inkl. ArchUnit), Coverage (JaCoCo) und SBOM (CycloneDX)
+#      test-ui         – UI: Unit-Tests (Vitest) mit Coverage und SBOM (CycloneDX)
+#   4. release-preview – bei PRs und auf dev: semantic-release im Dry-Run, zeigt die nächste
 #                        Version und die Release Notes im Job-Summary (es wird nichts veröffentlicht)
 #      release         – nur auf main: semantic-release bestimmt anhand der Commit-Messages die nächste
 #                        Version, erstellt Git-Tag + GitHub Release (mit Release Notes und JAR)
-#   6. docker          – baut je ein Docker-Image für API und UI; auf main/dev werden sie nach GHCR
+#   5. docker          – baut je ein Docker-Image für API und UI; auf main/dev werden sie nach GHCR
 #                        gepusht, nach einem Release zusätzlich mit der Versionsnummer getaggt
-#   7. docker-release-notes – nach einem Release: beide Images in den Release Notes verlinken
+#   6. docker-release-notes – nach einem Release: beide Images in den Release Notes verlinken
 #
-# Tests und Builds sind getrennte Jobs, damit im Diagramm sofort sichtbar ist, was scheitert.
-# Der Build kompiliert dafür erneut; Maven- und npm-Cache halten das kurz.
+# Gebaut wird nur einmal: in den Dockerfiles (Multi-Stage), also im Job "docker".
+# Das JAR für das GitHub Release baut semantic-release mit der neuen Versionsnummer selbst.
 #
 # Lokal starten lassen sich die Images mit docker-compose.yml bzw. start.sh / start.ps1 (siehe README).
 name: CI/CD
@@ -159,15 +157,22 @@ jobs:
           cache: maven
           cache-dependency-path: api/pom.xml
 
-      # Checkstyle lief bereits im Job "lint"; der Coverage-Report entsteht direkt nach den Tests
-      - name: Tests & Coverage
+      # Checkstyle lief bereits im Job "lint"; der Coverage-Report entsteht direkt nach den Tests.
+      # Die SBOM (CycloneDX) entsteht dabei automatisch in der Phase generate-resources.
+      - name: Tests, Coverage & SBOM
         run: |
           chmod +x mvnw
           ./mvnw -B -ntp test jacoco:report -Dcheckstyle.skip
 
-      - name: Zusammenfassung (Tests & Coverage)
+      - name: SBOM prüfen
+        run: |
+          SBOM=target/classes/META-INF/sbom/application.cdx.json
+          test -s "$SBOM" || { echo "::error::SBOM wurde nicht erzeugt ($SBOM)"; exit 1; }
+          python3 -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['bomFormat']=='CycloneDX'; print('SBOM ok:', len(b.get('components', [])), 'Komponenten')" "$SBOM"
+
+      - name: Zusammenfassung (Tests, Coverage & SBOM)
         if: always()
-        run: python3 ../.github/scripts/ci-summary.py target tests >> "$GITHUB_STEP_SUMMARY"
+        run: python3 ../.github/scripts/ci-summary.py target tests sbom >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test- und Coverage-Berichte hochladen
         if: always()
@@ -179,6 +184,15 @@ jobs:
             api/target/site/jacoco/
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: SBOM hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: api/target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   test-ui:
     name: Test UI
@@ -200,6 +214,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
 
       - name: Abhängigkeiten installieren
+        id: deps
         run: npm ci --no-audit --no-fund
 
       - name: Tests & Coverage (Vitest)
@@ -208,9 +223,17 @@ jobs:
           --reporters=default --reporters=junit --output-file=test-results/junit.xml
           --coverage-reporters=html --coverage-reporters=json-summary
 
-      - name: Zusammenfassung (Tests & Coverage)
+      # Enthält auch die reinen Build-/Test-Pakete (scope "optional");
+      # "--omit=dev" liefert bei diesem Projekt keine vollständige Liste der Laufzeit-Pakete
+      - name: SBOM erstellen (CycloneDX)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          mkdir -p sbom
+          npm sbom --sbom-format=cyclonedx > sbom/ui.cdx.json
+
+      - name: Zusammenfassung (Tests, Coverage & SBOM)
         if: always()
-        run: python3 ../.github/scripts/ci-summary.py . ui-tests >> "$GITHUB_STEP_SUMMARY"
+        run: python3 ../.github/scripts/ci-summary.py . ui-tests ui-sbom >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test- und Coverage-Berichte hochladen
         if: always()
@@ -223,101 +246,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # ---------------------------------------------------------------------------
-  # Stufe 4: Build (erst wenn API- UND UI-Tests grün sind)
-  # ---------------------------------------------------------------------------
-  build-api:
-    name: Build API
-    needs: [test-api, test-ui]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: api
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: JDK ${{ env.JAVA_VERSION }} einrichten
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-          cache-dependency-path: api/pom.xml
-
-      # Tests und Checkstyle liefen in den vorherigen Stufen.
-      # Die SBOM (CycloneDX) entsteht dabei automatisch in der Phase generate-resources.
-      - name: JAR & SBOM bauen
-        run: |
-          chmod +x mvnw
-          ./mvnw -B -ntp package -DskipTests -Dcheckstyle.skip
-
-      - name: SBOM prüfen
-        run: |
-          SBOM=target/classes/META-INF/sbom/application.cdx.json
-          test -s "$SBOM" || { echo "::error::SBOM wurde nicht erzeugt ($SBOM)"; exit 1; }
-          python3 -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['bomFormat']=='CycloneDX'; print('SBOM ok:', len(b.get('components', [])), 'Komponenten')" "$SBOM"
-
-      - name: Zusammenfassung (SBOM)
-        if: always()
-        run: python3 ../.github/scripts/ci-summary.py target sbom >> "$GITHUB_STEP_SUMMARY"
-
-      - name: SBOM hochladen
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: sbom
-          path: api/target/classes/META-INF/sbom/application.cdx.json
-          if-no-files-found: ignore
-          retention-days: 90
-
-      - name: JAR hochladen
-        uses: actions/upload-artifact@v7
-        with:
-          name: cityfeedback-api-jar
-          path: api/target/*.jar
-          if-no-files-found: error
-          retention-days: 14
-
-  build-ui:
-    name: Build UI
-    needs: [test-api, test-ui]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Node ${{ env.NODE_VERSION }} einrichten
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-
-      - name: Abhängigkeiten installieren
-        id: deps
-        run: npm ci --no-audit --no-fund
-
-      - name: Produktions-Build
-        run: npx ng build --configuration production
-
-      # Enthält auch die reinen Build-/Test-Pakete (scope "optional");
-      # "--omit=dev" liefert bei diesem Projekt keine vollständige Liste der Laufzeit-Pakete
-      - name: SBOM erstellen (CycloneDX)
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: |
-          mkdir -p sbom
-          npm sbom --sbom-format=cyclonedx > sbom/ui.cdx.json
-
-      - name: Zusammenfassung (SBOM)
-        if: always()
-        run: python3 ../.github/scripts/ci-summary.py . ui-sbom >> "$GITHUB_STEP_SUMMARY"
-
       - name: SBOM hochladen
         if: always()
         uses: actions/upload-artifact@v7
@@ -327,20 +255,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-      - name: Build-Ergebnis hochladen
-        uses: actions/upload-artifact@v7
-        with:
-          name: cityfeedback-ui-dist
-          path: app/dist/first-app/browser/
-          if-no-files-found: error
-          retention-days: 14
-
   # ---------------------------------------------------------------------------
-  # Stufe 5: Release (main) bzw. Release-Vorschau (PRs, dev)
+  # Stufe 4: Release (main) bzw. Release-Vorschau (PRs, dev)
   # ---------------------------------------------------------------------------
   release-preview:
     name: Release-Vorschau (Dry-Run)
-    needs: [build-api, build-ui]
+    needs: [test-api, test-ui]
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -393,7 +313,7 @@ jobs:
   release:
     name: Release (semantic-release)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build-api, build-ui]
+    needs: [test-api, test-ui]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -447,16 +367,16 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # Stufe 6 und 7: Docker-Images bauen/pushen und im Release verlinken
+  # Stufe 5 und 6: Docker-Images bauen/pushen und im Release verlinken
   # ---------------------------------------------------------------------------
   docker:
     name: Docker Image (${{ matrix.name }})
-    needs: [build-api, build-ui, release, release-preview]
+    needs: [test-api, test-ui, release, release-preview]
     # Läuft auch, wenn "release" bzw. "release-preview" übersprungen wurde, aber nie nach Fehlern
     if: >-
       !cancelled()
-      && needs.build-api.result == 'success'
-      && needs.build-ui.result == 'success'
+      && needs.test-api.result == 'success'
+      && needs.test-ui.result == 'success'
       && needs.release.result != 'failure'
       && needs.release-preview.result != 'failure'
     runs-on: ubuntu-latest
