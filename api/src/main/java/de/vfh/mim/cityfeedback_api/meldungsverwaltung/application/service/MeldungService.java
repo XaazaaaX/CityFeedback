@@ -7,7 +7,7 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.application.command.WeiseB
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.application.exception.MeldungNichtGefundenException;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Status;
-import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository.MeldungRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;

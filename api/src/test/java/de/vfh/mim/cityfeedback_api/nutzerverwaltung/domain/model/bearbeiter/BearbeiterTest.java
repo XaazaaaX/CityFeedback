@@ -3,7 +3,7 @@ package de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.bearbeiter;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Nachname;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Vorname;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

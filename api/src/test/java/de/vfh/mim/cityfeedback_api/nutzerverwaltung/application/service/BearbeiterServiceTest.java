@@ -7,7 +7,7 @@ import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.exception.EmailB
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.bearbeiter.Bearbeiter;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BearbeiterRepository;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

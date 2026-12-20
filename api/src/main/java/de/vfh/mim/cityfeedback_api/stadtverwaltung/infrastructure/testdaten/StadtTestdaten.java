@@ -1,7 +1,7 @@
 package de.vfh.mim.cityfeedback_api.stadtverwaltung.infrastructure.testdaten;
 
 import de.vfh.mim.cityfeedback_api.stadtverwaltung.domain.model.stadt.Stadt;
-import de.vfh.mim.cityfeedback_api.stadtverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.stadtverwaltung.domain.repository.StadtRepository;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;

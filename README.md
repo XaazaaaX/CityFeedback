@@ -582,9 +582,10 @@ Die Pakete sind zuerst nach **Bounded Context** und darin nach **Schichten** geg
 api/src/main/java/de/vfh/mim/cityfeedback_api/
 ├── CityfeedbackApiApplication.java
 ├── config/                          Querschnitt (z. B. OpenAPI/Swagger)
+├── shared/                          Domänenübergreifende Bausteine: Id
 │
 ├── stadtverwaltung/                 Bounded Context (Generic)
-│   ├── domain/                      Stadt-Entität, Id und Repository
+│   ├── domain/                      Stadt-Entität und Repository
 │   ├── application/                 StadtService
 │   ├── infrastructure/              JPA-Persistenz und Testdaten
 │   └── interfaces/rest/             StadtController (GET /api/staedte)
@@ -593,7 +594,7 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 │   ├── domain/                      frameworkfrei
 │   │   ├── model/
 │   │   │   ├── bearbeiter/          Aggregat Bearbeiter: Bearbeiter, Abteilung
-│   │   │   └── shared/              Value Objects der Nutzerverwaltung: Id, Vorname, Nachname, Email
+│   │   │   └── shared/              Value Objects der Nutzerverwaltung: Vorname, Nachname, Email
 │   │   └── repository/              BearbeiterRepository (Interface)
 │   ├── application/                 Anwendungsfälle
 │   │   ├── command/                 LegeBearbeiterAnCommand, AendereBearbeiterCommand
@@ -625,7 +626,7 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 | `interfaces` | `application`, `domain`, Spring Web, Swagger | – |
 | Bounded Contexts | nur die Domain Events der Meldungsverwaltung (`meldungsverwaltung.domain.event`) | alle übrigen Klassen anderer Bounded Contexts (nur Ids als Werte) |
 
-**Ids:** Jeder Bounded Context hat eine eigene, zentrale `Id`-Klasse für alle seine Aggregate (in der Nutzerverwaltung `nutzerverwaltung.domain.model.shared.Id`). Sie ist eine UUID und wird von der Domain beim Anlegen erzeugt (`Id.neu()`), nicht von der Datenbank. Andere Kontexte importieren diese Klasse nicht, sondern speichern nur den UUID-Wert in ihrer eigenen `Id` (z. B. die Meldung die UUID ihres Bearbeiters).
+**Id:** Die UUID-Identität ist domänenübergreifend zentralisiert in `de.vfh.mim.cityfeedback_api.shared.Id`. Jeder Kontext verwendet dieselbe generische `Id`-Klasse; sie wird von der Domain beim Anlegen erzeugt (`Id.neu()`), nicht von der Datenbank. Dadurch entfällt duplizierter Code, ohne dass zusätzliche fachliche Bounded-Context-Abhängigkeiten entstehen.
 
 **Profile:** Ohne Angabe startet die Anwendung im Profil `dev` (H2 mit Testdaten, H2-Konsole). Tests laufen im Profil `test` mit einer eigenen, leeren Datenbank.
 

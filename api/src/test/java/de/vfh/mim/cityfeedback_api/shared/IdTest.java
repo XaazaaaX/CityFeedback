@@ -1,4 +1,4 @@
-package de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared;
+package de.vfh.mim.cityfeedback_api.shared;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -7,9 +7,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DisplayName("Id (Nutzerverwaltung)")
+@DisplayName("Gemeinsame Id")
 class IdTest {
 
     private static final String TEXT = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";

@@ -1,7 +1,7 @@
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.infrastructure.persistence;
 
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
-import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository.MeldungRepository;
 import org.springframework.stereotype.Repository;
 

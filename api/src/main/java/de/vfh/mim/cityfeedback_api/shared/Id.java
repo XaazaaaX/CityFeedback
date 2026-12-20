@@ -1,15 +1,15 @@
-package de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared;
+package de.vfh.mim.cityfeedback_api.shared;
 
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Zentrale Identität für alle Aggregate der <b>Meldungsverwaltung</b>.
+ * Gemeinsame, unveränderliche UUID-Identität für Aggregate in allen
+ * Bounded Contexts der Anwendung.
  * <p>
- * Jeder Bounded Context hat seine eigene Id-Klasse. Diese hier gehört zur
- * Meldungsverwaltung und ist unabhängig von der Id der Nutzerverwaltung.
- * Die Id ist eine UUID und wird von der Domain selbst erzeugt ({@link #neu()}),
- * nicht von der Datenbank.
+ * Die Klasse enthält ausschließlich domänenneutrales ID-Verhalten. Fachliche
+ * Kontextgrenzen werden durch die jeweiligen Aggregate und deren Repositories
+ * erhalten.
  */
 public record Id(UUID value) {
 
@@ -17,7 +17,7 @@ public record Id(UUID value) {
         Objects.requireNonNull(value, "Id darf nicht null sein.");
     }
 
-    /** Erzeugt eine neue, zufällige Id für ein neues Aggregat. */
+    /** Erzeugt eine neue, zufällige Id. */
     public static Id neu() {
         return new Id(UUID.randomUUID());
     }
@@ -27,7 +27,7 @@ public record Id(UUID value) {
     }
 
     /**
-     * Liest eine Id aus ihrer Textform, z. B. "3f2504e0-4f89-11d3-9a0c-0305e82c3301".
+     * Liest eine Id aus ihrer Textform.
      *
      * @throws IllegalArgumentException wenn der Text keine gültige UUID ist
      */

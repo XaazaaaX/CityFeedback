@@ -61,16 +61,21 @@ class ArchitekturTest {
 
     /**
      * README, Punkt 5: Kontextgrenzen erhalten.
-     * Jeder Kontext hat eigene Klassen (auch eine eigene Id); verwiesen wird nur über Werte.
-     * Einzige Ausnahme sind die Domain Events der Meldungsverwaltung: Sie sind die definierte
-     * Schnittstelle, auf die andere Kontexte (Benachrichtigung) reagieren dürfen.
+     * Jeder Kontext hat eigene Fachklassen; verwiesen wird nur über Werte.
+     * Ausnahmen sind die gemeinsame `Id` sowie die Domain Events der Meldungsverwaltung:
+     * Die `Id` ist ein fachlich neutraler Shared-Baustein, die Domain Events sind die
+     * definierte Schnittstelle, auf die andere Kontexte (Benachrichtigung) reagieren dürfen.
      */
     @ArchTest
     static final ArchRule kontexteSindUnabhaengig = slices()
             .matching("de.vfh.mim.cityfeedback_api.(*)..")
             .should().notDependOnEachOther()
-            .ignoreDependency(DescribedPredicate.<JavaClass>alwaysTrue(), JavaClass.Predicates.resideInAPackage(MELDUNG_EVENTS))
-            .as("Bounded Contexts (und config) importieren keine Klassen voneinander, nur die Domain Events der Meldungsverwaltung");
+            .ignoreDependency(DescribedPredicate.<JavaClass>alwaysTrue(),
+                    JavaClass.Predicates.resideInAPackage(MELDUNG_EVENTS))
+            .ignoreDependency(DescribedPredicate.<JavaClass>alwaysTrue(),
+                    JavaClass.Predicates.resideInAPackage("de.vfh.mim.cityfeedback_api.shared.."))
+            .as("Bounded Contexts importieren keine Klassen voneinander, nur gemeinsame Id "
+                    + "und Meldungs-Domain-Events");
 
     /**
      * Die Domain Events dürfen selbst nur einfache Java-Typen verwenden. Sonst würden über sie

@@ -1,5 +1,4 @@
 /**
- * Gemeinsame Value Objects der Benachrichtigung, insbesondere die eigene {@code Id}.
- * Andere Bounded Contexts verwenden diese Klassen nicht.
+ * Gemeinsame Value Objects innerhalb der Benachrichtigung.
  */
 package de.vfh.mim.cityfeedback_api.benachrichtigung.domain.model.shared;

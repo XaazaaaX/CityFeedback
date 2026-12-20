@@ -4,7 +4,7 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungEinger
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungEvent;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungKommentiert;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.event.MeldungStatusGeaendert;
-import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

@@ -5,7 +5,7 @@ import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.bearbeiter.Bear
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Nachname;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Vorname;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 
 /**
  * Wandelt zwischen der Domain-Entität {@link Bearbeiter} und dem

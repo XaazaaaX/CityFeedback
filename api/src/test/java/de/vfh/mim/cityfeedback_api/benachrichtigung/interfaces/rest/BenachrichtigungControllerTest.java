@@ -5,7 +5,7 @@ import de.vfh.mim.cityfeedback_api.benachrichtigung.application.service.Benachri
 import de.vfh.mim.cityfeedback_api.benachrichtigung.domain.model.benachrichtigung.Benachrichtigung;
 import de.vfh.mim.cityfeedback_api.benachrichtigung.domain.model.benachrichtigung.BenachrichtigungsArt;
 import de.vfh.mim.cityfeedback_api.benachrichtigung.domain.model.benachrichtigung.Nachricht;
-import de.vfh.mim.cityfeedback_api.benachrichtigung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

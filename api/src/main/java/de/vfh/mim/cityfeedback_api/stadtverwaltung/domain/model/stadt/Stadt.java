@@ -1,6 +1,6 @@
 package de.vfh.mim.cityfeedback_api.stadtverwaltung.domain.model.stadt;
 
-import de.vfh.mim.cityfeedback_api.stadtverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 
 import java.util.Objects;
 
