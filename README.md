@@ -28,6 +28,9 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Domain Events und Benachrichtigungen](#domain-events-und-benachrichtigungen)
   - [AOP-Analyse](#aop-analyse)
   - [AOP-Integration: Logging-Aspekt](#aop-integration-logging-aspekt)
+- [Übung 7: Funktionale Programmierkonzepte in der Projektentwicklung](#übung-7-funktionale-programmierkonzepte-in-der-projektentwicklung)
+  - [Bereich 1: Offene Meldungen filtern](#bereich-1-offene-meldungen-filtern)
+  - [Bereich 2: Auswertung der Meldungen pro Stadt und Status](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)
 
 
 # Übung 1: Einführung in Git
@@ -709,3 +712,169 @@ INFO  BenachrichtigungLoggingAspect : Benachrichtigung erstellt: Ereignis Meldun
 ```
 
 `BenachrichtigungPolicy` und `BenachrichtigungService` enthalten dadurch keine einzige Log-Zeile. Nachrichtentexte werden nicht protokolliert (`Benachrichtigung#toString` lässt sie weg). Getestet wird der Aspekt ohne Spring mit `AspectJProxyFactory` (`BenachrichtigungLoggingAspectTest`) und im laufenden Spring-Kontext (`BenachrichtigungIntegrationTest`).
+
+# Übung 7: Funktionale Programmierkonzepte in der Projektentwicklung
+
+Funktionale Konzepte setzen wir dort ein, wo Daten aus der Meldungsverwaltung gefiltert, gruppiert oder zusammengefasst werden. Jeder Bereich ist nach der Aufgabenstellung gegliedert: aktueller Code, Überarbeitung und Verbesserung. Die Snippets sind gekürzt; der vollständige Code liegt in `api/src/main/java/.../meldungsverwaltung`.
+
+## Bereich 1: Offene Meldungen filtern
+
+### Aktueller Code
+
+Der `MeldungService` konnte nur alle Meldungen laden (`alleMeldungen()`). Eine Liste der offenen Meldungen hätte jeder Aufrufer selbst bauen müssen, typischerweise mit einer Schleife und einer Statusabfrage, die die Fachregel „offen = weder erledigt noch abgelehnt“ an jeder Stelle wiederholt:
+
+```java
+List<Meldung> offene = new ArrayList<>();
+for (Meldung m : repository.findAll()) {
+    if (m.getStatus() != Status.ERLEDIGT && m.getStatus() != Status.ABGELEHNT) {
+        offene.add(m);
+    }
+}
+```
+
+### Überarbeitung
+
+Die Fachregel liegt jetzt im Domain-Modell (`Status#istAbgeschlossen`, `Meldung#istOffen`), der Service filtert deklarativ mit der Stream API und einer Method Reference (Commit `59f9beb`):
+
+```java
+// Status.java
+public boolean istAbgeschlossen() {
+    return this == ERLEDIGT || this == ABGELEHNT;
+}
+
+// Meldung.java
+public boolean istOffen() {
+    return !this.status.istAbgeschlossen();
+}
+
+// MeldungService.java
+public List<Meldung> alleOffenenMeldungen() {
+    return repository.findAll()
+            .stream()
+            .filter(Meldung::istOffen)
+            .collect(Collectors.toList());
+}
+```
+
+### Verbesserung
+
+- **Lesbarkeit:** Die Pipeline beschreibt *was* geliefert wird („alle Meldungen, die offen sind“), nicht *wie* die Liste aufgebaut wird.
+- **Fachlogik am richtigen Ort:** Die Regel „offen“ steht einmal im Aggregat und wird über `Meldung::istOffen` wiederverwendet, unter anderem in Bereich 2 (`MeldungsKriterium.offen()`).
+- **Keine veränderlichen Hilfsvariablen:** Es gibt keine Liste, die in einer Schleife befüllt wird.
+- **Tests:** `MeldungServiceTest#alleOffenenMeldungen`.
+
+## Bereich 2: Auswertung der Meldungen pro Stadt und Status
+
+### Aktueller Code
+
+Meldungen ließen sich nur einzeln nach Stadt oder Bürger laden (`findeMeldungenZuStadt`, `findeMeldungenZuBuerger`). Eine Übersicht, wie viele Meldungen je Stadt in welchem Status sind, gab es nicht. Imperativ bräuchte sie verschachtelte Maps, die von Hand angelegt und hochgezählt werden, und jede weitere Filterbedingung (Kategorie, nur offene) wäre ein zusätzliches `if` in der Schleife:
+
+```java
+Map<UUID, Map<Status, Long>> ergebnis = new HashMap<>();
+for (Meldung m : repository.findAll()) {
+    if (stadtId != null && !stadtId.equals(m.getStadtId())) continue;
+    if (kategorie != null && m.getKategorie() != kategorie) continue;
+    if (nurOffene && !m.istOffen()) continue;
+    ergebnis.computeIfAbsent(m.getStadtId(), k -> new EnumMap<>(Status.class))
+            .merge(m.getStatus(), 1L, Long::sum);
+}
+```
+
+### Überarbeitung
+
+Umgesetzt sind Filtern mit mehreren Kriterien, Gruppierung und Aggregation/Reduktion. Die Bausteine halten die DDD-Struktur ein: Kriterium, Auswertung und Ergebnis liegen frameworkfrei in der Domain, der `MeldungService` (Application) setzt sie zusammen.
+
+| Klasse | Schicht | Aufgabe |
+| :--- | :--- | :--- |
+| `MeldungsKriterium` | `domain.model.meldung` | eigenes `@FunctionalInterface` für Filter, kombinierbar mit `und`/`oder`/`nicht` |
+| `MeldungsAuswertung` | `domain.service` | zustandsloser Domain Service mit reinen Stream-Funktionen |
+| `MeldungsStatistik` | `domain.model.meldung` | Value Object (Record) für das Ergebnis |
+| `MeldungService#erstelleStatistik` | `application.service` | baut das Kriterium aus optionalen Parametern und ruft die Auswertung auf |
+
+**Eigenes funktionales Interface.** Ein Kriterium ist eine Funktion `Meldung -> boolean`. Default-Methoden verknüpfen Kriterien, statische Fabrikmethoden liefern die fachlichen Standardfälle, `offen()` nutzt die Method Reference aus Bereich 1:
+
+```java
+@FunctionalInterface
+public interface MeldungsKriterium {
+    boolean erfuelltVon(Meldung meldung);
+
+    default MeldungsKriterium und(MeldungsKriterium anderes) {
+        return meldung -> erfuelltVon(meldung) && anderes.erfuelltVon(meldung);
+    }
+    // oder(...), nicht()
+
+    static MeldungsKriterium alle()                        { return meldung -> true; }
+    static MeldungsKriterium inStadt(UUID stadtId)         { return meldung -> stadtId.equals(meldung.getStadtId()); }
+    static MeldungsKriterium mitKategorie(Kategorie k)     { return meldung -> meldung.getKategorie() == k; }
+    static MeldungsKriterium mitStatus(Status s, Status... weitere) { /* EnumSet.contains */ }
+    static MeldungsKriterium offen()                       { return Meldung::istOffen; }
+}
+```
+
+**Gruppierung.** Ein verschachteltes `groupingBy` bildet zuerst Gruppen nach Stadt und darin Gruppen nach Status. Die innere Map ist eine `EnumMap`, damit die Status in der Reihenfolge des Workflows stehen; `counting()` zählt je Gruppe:
+
+```java
+public static Map<UUID, Map<Status, Long>> anzahlProStadtUndStatus(
+        Collection<Meldung> meldungen, MeldungsKriterium kriterium) {
+    return meldungen.stream()
+            .filter(kriterium::erfuelltVon)                    // zuerst filtern
+            .collect(Collectors.groupingBy(
+                    Meldung::getStadtId,                       // äußere Gruppe: Stadt
+                    Collectors.groupingBy(
+                            Meldung::getStatus,                // innere Gruppe: Status
+                            () -> new EnumMap<>(Status.class),
+                            Collectors.counting())));          // Anzahl je Gruppe
+}
+```
+
+**Aggregation und Reduktion.** Die Gesamtzahl entsteht per `flatMap` und `reduce`, die häufigste Kategorie per `max` als `Optional`, weil es bei null passenden Meldungen keine gibt:
+
+```java
+public static long gesamtAnzahl(Map<UUID, Map<Status, Long>> gruppiert) {
+    return gruppiert.values().stream()
+            .flatMap(proStatus -> proStatus.values().stream())
+            .reduce(0L, Long::sum);
+}
+
+public static Optional<Kategorie> haeufigsteKategorie(
+        Collection<Meldung> meldungen, MeldungsKriterium kriterium) {
+    return meldungen.stream()
+            .filter(kriterium::erfuelltVon)
+            .collect(Collectors.groupingBy(Meldung::getKategorie,
+                    () -> new EnumMap<>(Kategorie.class), Collectors.counting()))
+            .entrySet().stream()
+            .max(Map.Entry.comparingByValue())                 // bei Gleichstand: erste im Enum
+            .map(Map.Entry::getKey);
+}
+```
+
+**Filter mit mehreren Kriterien.** Im Anwendungsservice sind alle Parameter optional. Jeder gesetzte Parameter wird mit `Optional.map` zu einem Kriterium, nicht gesetzte fallen mit `flatMap(Optional::stream)` weg, und `reduce` verknüpft den Rest mit `und`. `MeldungsKriterium.alle()` ist dabei das neutrale Startelement:
+
+```java
+public MeldungsStatistik erstelleStatistik(UUID stadtId, Kategorie kategorie, boolean nurOffene) {
+    MeldungsKriterium kriterium = Stream.of(
+                    Optional.ofNullable(stadtId).map(MeldungsKriterium::inStadt),
+                    Optional.ofNullable(kategorie).map(MeldungsKriterium::mitKategorie),
+                    Optional.of(MeldungsKriterium.offen()).filter(k -> nurOffene))
+            .flatMap(Optional::stream)
+            .reduce(MeldungsKriterium.alle(), MeldungsKriterium::und);
+
+    List<Meldung> meldungen = repository.findAll();
+    Map<UUID, Map<Status, Long>> gruppiert =
+            MeldungsAuswertung.anzahlProStadtUndStatus(meldungen, kriterium);
+    return new MeldungsStatistik(gruppiert,
+            MeldungsAuswertung.gesamtAnzahl(gruppiert),
+            MeldungsAuswertung.haeufigsteKategorie(meldungen, kriterium));
+}
+```
+
+Beispiel: Für Stadt A mit zwei eingereichten und einer erledigten Meldung und Stadt B mit einer kommentierten Meldung liefert `erstelleStatistik(null, null, false)` die Gruppierung `{A={EINGEREICHT=2, ERLEDIGT=1}, B={KOMMENTIERT=1}}` und `gesamt = 4`.
+
+### Verbesserung
+
+- **Deklarativ statt Zählschleife:** Gruppierung und Zählung stehen in einem Ausdruck; es gibt keine von Hand gepflegten Zwischen-Maps und kein `computeIfAbsent`/`merge`.
+- **Kombinierbare Filter:** Neue Bedingungen werden als weiteres Kriterium ergänzt, ohne die Auswertung zu ändern. Kriterien sind einzeln testbar und auch für andere Abfragen wiederverwendbar.
+- **Kein `null` im Ergebnis:** Fehlt eine häufigste Kategorie, ist das `Optional` leer; das Ergebnis-Record kopiert die Map unveränderlich (`Map.copyOf`).
+- **DDD-konform:** Die Auswertung ist ein reiner Domain Service ohne Spring; der `ArchitekturTest` prüft das weiterhin.
+- **Performance:** Gefiltert wird vor der Gruppierung, die Daten werden in einem Durchlauf gruppiert, und `EnumMap`/`EnumSet` sind für Enum-Schlüssel die schnellsten Maps und Mengen.
+- **Tests:** `MeldungsKriteriumTest` (Fabrikmethoden, `und`/`oder`/`nicht`, Lambda als Kriterium), `MeldungsAuswertungTest` (verschachtelte Gruppierung, Enum-Reihenfolge, Filtern vor dem Gruppieren, Summe, häufigste Kategorie inklusive Gleichstand, leere Eingabe) und vier neue Fälle in `MeldungServiceTest` für `erstelleStatistik` (ohne Filter, Stadt und Kategorie, nur offene, kein Treffer).

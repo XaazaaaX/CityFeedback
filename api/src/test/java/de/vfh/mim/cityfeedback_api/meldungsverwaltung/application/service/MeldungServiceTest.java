@@ -7,6 +7,7 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.application.command.WeiseB
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.application.exception.MeldungNichtGefundenException;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Kategorie;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.MeldungsStatistik;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Status;
 import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository.MeldungRepository;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -219,5 +221,73 @@ class MeldungServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 service.aendereStatus(new AendereMeldungStatusCommand(
                         basisMeldung.getId().value(), Status.EINGEREICHT)));
+    }
+
+    // --- Auswertung (Übung 7) ----------------------------------------------
+
+    /** Bringt eine Meldung über die Fachmethoden in den Status ERLEDIGT oder ABGELEHNT. */
+    private Meldung schliesseAb(Meldung meldung, Status zielStatus) {
+        UUID id = meldung.getId().value();
+        service.weiseBearbeiterZu(new WeiseBearbeiterZuCommand(id, BEARBEITER_1));
+        service.fuegeKommentarHinzu(new FuegeKommentarHinzuCommand(id, BEARBEITER_1, "Stand", "Abschluss"));
+        return service.aendereStatus(new AendereMeldungStatusCommand(id, zielStatus));
+    }
+
+    @Test
+    @DisplayName("erstelleStatistik ohne Filter zählt alle Meldungen pro Stadt und Status")
+    void erstelleStatistikOhneFilter() {
+        service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_2, Kategorie.UMWELT, "Müllablagerung", "Im Stadtpark"));
+
+        MeldungsStatistik statistik = service.erstelleStatistik(null, null, false);
+
+        assertEquals(Map.of(
+                STADT_1, Map.of(Status.EINGEREICHT, 1L),
+                STADT_2, Map.of(Status.EINGEREICHT, 1L)), statistik.anzahlProStadtUndStatus());
+        assertEquals(2L, statistik.gesamt());
+    }
+
+    @Test
+    @DisplayName("erstelleStatistik mit Stadt und Kategorie zählt nur passende Meldungen")
+    void erstelleStatistikMitStadtUndKategorie() {
+        service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_1, Kategorie.UMWELT, "Müllablagerung", "Im Stadtpark"));
+        service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_2, Kategorie.VERKEHR, "Ampel defekt", "Kreuzung Hauptstraße"));
+
+        MeldungsStatistik statistik = service.erstelleStatistik(STADT_1, Kategorie.VERKEHR, false);
+
+        assertEquals(Map.of(STADT_1, Map.of(Status.EINGEREICHT, 1L)), statistik.anzahlProStadtUndStatus());
+        assertEquals(1L, statistik.gesamt());
+        assertEquals(Optional.of(Kategorie.VERKEHR), statistik.haeufigsteKategorie());
+    }
+
+    @Test
+    @DisplayName("erstelleStatistik mit nurOffene lässt erledigte und abgelehnte Meldungen weg")
+    void erstelleStatistikNurOffene() {
+        schliesseAb(service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_1, Kategorie.UMWELT, "Müllablagerung", "Im Stadtpark")), Status.ERLEDIGT);
+        schliesseAb(service.reicheMeldungEin(new ReicheMeldungEinCommand(
+                MELDER_2, STADT_1, Kategorie.UMWELT, "Laub", "Gehweg rutschig")), Status.ABGELEHNT);
+
+        MeldungsStatistik alle = service.erstelleStatistik(null, null, false);
+        MeldungsStatistik offene = service.erstelleStatistik(null, null, true);
+
+        assertEquals(Map.of(STADT_1, Map.of(Status.EINGEREICHT, 1L, Status.ERLEDIGT, 1L, Status.ABGELEHNT, 1L)),
+                alle.anzahlProStadtUndStatus());
+        assertEquals(Optional.of(Kategorie.UMWELT), alle.haeufigsteKategorie());
+        assertEquals(Map.of(STADT_1, Map.of(Status.EINGEREICHT, 1L)), offene.anzahlProStadtUndStatus());
+        assertEquals(1L, offene.gesamt());
+        assertEquals(Optional.of(Kategorie.VERKEHR), offene.haeufigsteKategorie());
+    }
+
+    @Test
+    @DisplayName("erstelleStatistik ohne Treffer liefert leere Map, 0 und leeres Optional")
+    void erstelleStatistikOhneTreffer() {
+        MeldungsStatistik statistik = service.erstelleStatistik(STADT_2, null, false);
+
+        assertTrue(statistik.anzahlProStadtUndStatus().isEmpty());
+        assertEquals(0L, statistik.gesamt());
+        assertTrue(statistik.haeufigsteKategorie().isEmpty());
     }
 }
