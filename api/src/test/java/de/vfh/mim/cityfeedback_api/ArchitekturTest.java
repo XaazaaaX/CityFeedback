@@ -78,6 +78,17 @@ class ArchitekturTest {
                     + "und Meldungs-Domain-Events");
 
     /**
+     * Der Shared Kernel ist fachneutral: Er hängt nur von Java und sich selbst ab, also von
+     * keinem Bounded Context.
+     */
+    @ArchTest
+    static final ArchRule sharedKernelHaengtVonKeinemKontextAb = classes()
+            .that().resideInAPackage("de.vfh.mim.cityfeedback_api.shared..")
+            .should().onlyDependOnClassesThat()
+            .resideInAnyPackage("java..", "de.vfh.mim.cityfeedback_api.shared..")
+            .as("Der Shared Kernel (shared) hängt nur von Java und sich selbst ab, von keinem Bounded Context");
+
+    /**
      * Die Domain Events dürfen selbst nur einfache Java-Typen verwenden. Sonst würden über sie
      * doch wieder Klassen der Meldungsverwaltung (z. B. Status) in andere Kontexte gelangen.
      */

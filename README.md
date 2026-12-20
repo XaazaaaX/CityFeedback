@@ -368,7 +368,7 @@ Eine **Meldung** hat einen Lebenszyklus und eine ID. Ein **Kommentar** hat keine
 
 classDiagram
   class Kommentar {
-    <<Value Object>>
+    <<ValueObject>>
     betreff
     text
     erstellZeitpunkt
@@ -389,7 +389,7 @@ classDiagram
   }
 
   class MeldungInhalt {
-    <<Value Object>>
+    <<ValueObject>>
     betreff
     text
     erstellZeitpunkt
@@ -411,12 +411,12 @@ classDiagram
   }
 
   class Kategorie {
-    <<Value Object>>
+    <<ValueObject>>
     wert
   }
 
   class Status {
-    <<Value Object>>
+    <<ValueObject>>
     wert
   }
 
@@ -447,6 +447,8 @@ In unserem Fall haben wir drei Bounded Contextes identifiziert und definiert.
 | **Support**<br>Benachrichtungsverwaltung | Benachrichtigungssystem für die Bürger über Änderungen | Benachrichtigung |
 | **Generic**<br>Nutzerverwaltung | Registierung und Login - alles Rund um die Verwaltung der Nutzenden | Registration/Login |
 
+Neben den Kontexten gibt es einen kleinen **Shared Kernel** (`shared`). Er enthält nur die gemeinsame, fachneutrale `Id`, die alle Kontexte nutzen dürfen. Er ist kein eigener Kontext und hat keine Events; die Domain Events gehören der Meldungsverwaltung.
+
 ---
 
 ## Entitäten und Aggregates definieren (Detail pro Context)
@@ -457,32 +459,32 @@ Aus den vorangegangenen Informationen haben wir nachfolgende Entitäten und Aggr
 ```mermaid
 classDiagram
   class Meldung {
-    <<Aggregate Root>>
-    -MeldungId: int
-    +erstelleMeldung(ersteller: Bürger, kategorie: Kategorie, inhalt: MeldungInhalt): Meldung
+    <<AggregateRoot>>
+    -MeldungId: UUID
+    +erstelleMeldung(melderId: UUID, kategorie: Kategorie, inhalt: MeldungInhalt): Meldung
     +updateStatus(neuerStatus: Status): void
-    +kommentieren(ersteller: Bearbeiter, inhalt: Kommentar): void
-    +bearbeiterZuweisen(bearbeiter: Bearbeiter): void
+    +kommentieren(erstellerId: UUID, inhalt: Kommentar): void
+    +bearbeiterZuweisen(bearbeiterId: UUID): void
   }
 
   class MeldungInhalt {
-    <<Value Object>>
+    <<ValueObject>>
     -titel: string
     -inhalt: string
     -erstellZeitpunkt: datetime
   }
 
   class Bürger {
-    <<Aggregate Root>>
-    -bürgerId: int
+    <<AggregateRoot>>
+    -bürgerId: UUID
     -email: string
     -vorname: string
     -nachname: string
   }
 
   class Bearbeiter {
-    <<Aggregate Root>>
-    -bearbeiterId: int
+    <<AggregateRoot>>
+    -bearbeiterId: UUID
     -email: string
     -abteilung: string
     -vorname: string
@@ -490,7 +492,7 @@ classDiagram
   }
 
   class Kommentar {
-    <<Value Object>>
+    <<ValueObject>>
     -titel: string
     -inhalt: string
     -erstellZeitpunkt: datetime
@@ -507,14 +509,15 @@ classDiagram
 
   class Status {
     <<enumeration>>
-    OFFEN
+    EINGEREICHT
     IN_BEARBEITUNG
-    GELÖST
+    KOMMENTIERT
+    ERLEDIGT
     ABGELEHNT
   }
 
   class MeldungStatusWechsel {
-    <<Domain Event>>
+    <<DomainEvent>>
     -erstellZeitpunkt: datetime
   }
 
@@ -533,9 +536,9 @@ classDiagram
 ```
 _Abb. 4 : Darstellung der Entitäten und Aggregate Root_ 
 
-**Aggregate:** Neben `Meldung` sind auch `Bürger` und `Bearbeiter` eigene Aggregate (jeweils nur aus der Aggregate Root bestehend), da sie unabhängig von einer Meldung angelegt, geändert und über ein eigenes Repository geladen werden. Sie gehören zum Bounded Context *Nutzerverwaltung*. Die Meldung verweist auf sie nur über ihre Id (`BuergerId`, `BearbeiterId`) und nicht über Objektreferenzen. In der Meldungsverwaltung ist ein Bearbeiter fachlich „der Zuständige für eine Meldung“, in der Nutzerverwaltung das Benutzerkonto mit Name, E-Mail und Abteilung.
+**Aggregate:** Neben `Meldung` sind auch `Bürger` und `Bearbeiter` eigene Aggregate (jeweils Aggregate Root mit eigenen Value Objects wie Name und E-Mail), da sie unabhängig von einer Meldung angelegt, geändert und über ein eigenes Repository geladen werden. Sie gehören zum Bounded Context *Nutzerverwaltung*. Die Meldung verweist auf sie nur über deren Id als UUID-Wert (`melderId`, `bearbeiterId`) und nicht über Objektreferenzen. In der Meldungsverwaltung ist ein Bearbeiter fachlich „der Zuständige für eine Meldung“, in der Nutzerverwaltung das Benutzerkonto mit Name, E-Mail und Abteilung.
 
-**Statusregeln:** Als einfacher Workflow gilt `EINGEREICHT -> IN_BEARBEITUNG -> KOMMENTIERT -> ERLEDIGT` oder `ABGELEHNT`. Ein erneuter Statuswechsel aus `ERLEDIGT` oder `ABGELEHNT` ist in diesem Entwurf nicht vorgesehen. Die Berechtigung, Status und Kommentare zu ändern, wird zusätzlich im Anwendungsservice geprüft, da sie vom angemeldeten Bearbeiter abhängt.
+**Statusregeln:** Als einfacher Workflow gilt `EINGEREICHT -> IN_BEARBEITUNG -> KOMMENTIERT -> ERLEDIGT` oder `ABGELEHNT`. Ein erneuter Statuswechsel aus `ERLEDIGT` oder `ABGELEHNT` ist in diesem Entwurf nicht vorgesehen. Eine Prüfung der Berechtigung (z. B. ob der angemeldete Bearbeiter zuständig ist) ist noch nicht umgesetzt.
 
 ---
 
@@ -624,6 +627,7 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 | `application` | `domain`, Spring (Transaktionen) | `infrastructure`, `interfaces`, Swagger, Bean Validation |
 | `infrastructure` | `domain`, `application`, Spring, JPA | `interfaces` |
 | `interfaces` | `application`, `domain`, Spring Web, Swagger | – |
+| alle Bounded Contexts | `shared` (Shared Kernel, nur `Id`) | – |
 | Bounded Contexts | nur die Domain Events der Meldungsverwaltung (`meldungsverwaltung.domain.event`) | alle übrigen Klassen anderer Bounded Contexts (nur Ids als Werte) |
 
 **Id:** Die UUID-Identität ist domänenübergreifend zentralisiert in `de.vfh.mim.cityfeedback_api.shared.Id`. Jeder Kontext verwendet dieselbe generische `Id`-Klasse; sie wird von der Domain beim Anlegen erzeugt (`Id.neu()`), nicht von der Datenbank. Dadurch entfällt duplizierter Code, ohne dass zusätzliche fachliche Bounded-Context-Abhängigkeiten entstehen.
