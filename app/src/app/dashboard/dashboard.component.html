@@ -161,6 +161,31 @@
   }
 
   @if (istBearbeiter) {
+    <section class="report-section statistik-section" aria-labelledby="statistik-heading">
+      <h1 id="statistik-heading">Statistik meiner Stadt</h1>
+      @if (statistikFehler) {
+        <p class="field-error" role="alert">{{ statistikFehler }}</p>
+      } @else if (statistik === null) {
+        <p role="status">Statistik wird geladen …</p>
+      } @else {
+        <dl class="statistik-liste">
+          <div class="statistik-kachel statistik-gesamt">
+            <dt>Gesamt</dt>
+            <dd>{{ statistik.gesamt }}</dd>
+          </div>
+          @for (status of statusse; track status.wert) {
+            <div class="statistik-kachel">
+              <dt>{{ status.label }}</dt>
+              <dd>{{ anzahlImStatus(status.wert) }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="statistik-kategorie">
+          Häufigste Kategorie: <strong>{{ kategorieLabel(statistik.haeufigsteKategorie) }}</strong>
+        </p>
+      }
+    </section>
+
     <section class="report-section assigned-section" aria-labelledby="assigned-heading">
       <h1 id="assigned-heading">Mir zugewiesene Meldungen</h1>
       @if (isLoading) {

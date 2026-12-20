@@ -5,7 +5,14 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BenachrichtigungenService } from '../benachrichtigungen.service';
-import { Meldung, Meldungskategorie, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
+import {
+  Meldung,
+  Meldungskategorie,
+  MeldungenService,
+  MeldungsEndstatus,
+  MeldungsStatistik,
+  Meldungsstatus
+} from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
 import { Stadt, StaedteService } from '../staedte.service';
 
@@ -32,6 +39,13 @@ export class DashboardComponent implements OnInit {
     { wert: 'INFRASTRUKTUR', label: 'Infrastruktur' },
     { wert: 'SONSTIGES', label: 'Sonstiges' }
   ];
+  readonly statusse: { wert: Meldungsstatus; label: string }[] = [
+    { wert: 'EINGEREICHT', label: 'Eingereicht' },
+    { wert: 'IN_BEARBEITUNG', label: 'In Bearbeitung' },
+    { wert: 'KOMMENTIERT', label: 'Kommentiert' },
+    { wert: 'ERLEDIGT', label: 'Erledigt' },
+    { wert: 'ABGELEHNT', label: 'Abgelehnt' }
+  ];
   readonly maxBetreffLaenge = 100;
 
   nutzer: NutzerSitzung | null = null;
@@ -41,6 +55,8 @@ export class DashboardComponent implements OnInit {
   abgeschlosseneMeldungen: Meldung[] = [];
   offeneMeldungen: Meldung[] = [];
   ausgewaehlteMeldung: Meldung | null = null;
+  statistik: MeldungsStatistik | null = null;
+  statistikFehler = '';
   formularAnzeigen = false;
   kategorie: Meldungskategorie | '' = '';
   stadtId: string | null = null;
@@ -93,6 +109,22 @@ export class DashboardComponent implements OnInit {
       && meldung?.bearbeiterId === this.nutzer.id
       && meldung.status !== 'ERLEDIGT'
       && meldung.status !== 'ABGELEHNT';
+  }
+
+  /** Anzahl der Meldungen der eigenen Stadt im Status (0, wenn die API den Status nicht liefert). */
+  anzahlImStatus(status: Meldungsstatus): number {
+    const stadtId = this.nutzer?.stadtId;
+    if (this.statistik === null || !stadtId) {
+      return 0;
+    }
+    return this.statistik.anzahlProStadtUndStatus[stadtId]?.[status] ?? 0;
+  }
+
+  kategorieLabel(kategorie: Meldungskategorie | null): string {
+    if (kategorie === null) {
+      return 'Keine Meldungen';
+    }
+    return this.kategorien.find((option) => option.wert === kategorie)?.label ?? kategorie;
   }
 
   zeigeBeschreibung(text: string): string {
@@ -236,6 +268,9 @@ export class DashboardComponent implements OnInit {
     }
 
     this.ladeMeldungen(this.nutzer);
+    if (this.istBearbeiter) {
+      this.ladeStatistik();
+    }
     if (this.istBuerger) {
       this.ladeStaedte();
       this.beobachteMeldungAusBenachrichtigung();
@@ -280,6 +315,25 @@ export class DashboardComponent implements OnInit {
           ? 'Das Backend ist derzeit nicht erreichbar.'
           : 'Die Meldung konnte nicht gespeichert werden.';
         this.isSubmitting = false;
+        this.changeDetectorRef.detectChanges();
+      }
+    });
+  }
+
+  private ladeStatistik(): void {
+    const stadtId = this.nutzer?.stadtId;
+    if (!this.istBearbeiter || !stadtId) {
+      return;
+    }
+
+    this.statistikFehler = '';
+    this.meldungenService.ladeStatistik(stadtId).subscribe({
+      next: (statistik) => {
+        this.statistik = statistik;
+        this.changeDetectorRef.detectChanges();
+      },
+      error: () => {
+        this.statistikFehler = 'Die Statistik konnte nicht geladen werden.';
         this.changeDetectorRef.detectChanges();
       }
     });
@@ -406,6 +460,8 @@ export class DashboardComponent implements OnInit {
       return;
     }
 
+    // Zuordnen, Kommentieren und Abschließen ändern den Status, daher die Zahlen neu laden.
+    this.ladeStatistik();
     this.zugeordneteMeldungen = this.aktualisiereListe(
       this.zugeordneteMeldungen,
       meldung,

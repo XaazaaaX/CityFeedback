@@ -93,6 +93,44 @@
   font-weight: 600;
 }
 
+.statistik-section {
+  border-left: 5px solid #667085;
+}
+
+.statistik-liste {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.statistik-kachel {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  background: #f7f8fa;
+}
+
+.statistik-kachel dt {
+  color: #667085;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.statistik-kachel dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.statistik-gesamt {
+  background: #f0f2f5;
+}
+
+.statistik-kategorie {
+  margin: 1rem 0 0;
+}
+
 .assigned-section {
   border-left: 5px solid #266cb7;
 }
@@ -387,4 +425,7 @@
     padding: 1rem;
   }
 
+  .statistik-liste {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

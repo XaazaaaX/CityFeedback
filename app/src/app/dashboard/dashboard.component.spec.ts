@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Benachrichtigung, BenachrichtigungenService } from '../benachrichtigungen.service';
-import { Meldung, MeldungenService, MeldungsEndstatus } from '../meldungen.service';
+import { Meldung, MeldungenService, MeldungsEndstatus, MeldungsStatistik } from '../meldungen.service';
 import { NutzerSitzung, SessionService } from '../session.service';
 import { StaedteService } from '../staedte.service';
 import { DashboardComponent } from './dashboard.component';
@@ -22,7 +22,8 @@ describe('DashboardComponent', () => {
     weiseBearbeiterZu: vi.fn(),
     hebeBearbeiterZuordnungAuf: vi.fn(),
     fuegeKommentarHinzu: vi.fn(),
-    aendereStatus: vi.fn()
+    aendereStatus: vi.fn(),
+    ladeStatistik: vi.fn()
   };
   const sessionService = { getCurrentUser: vi.fn() };
   const router = { navigate: vi.fn() };
@@ -35,6 +36,7 @@ describe('DashboardComponent', () => {
     vi.resetAllMocks();
     benachrichtigungenService.ladeBenachrichtigungen.mockReturnValue(of([]));
     staedteService.ladeStaedte.mockReturnValue(of([{ id: 'stadt-1', name: 'Potsdam' }]));
+    meldungenService.ladeStatistik.mockReturnValue(of(statistik({})));
     queryParamMap = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
@@ -185,6 +187,78 @@ describe('DashboardComponent', () => {
       .toEqual([newerAssignedToUser, commentedAssignedToUser, assignedToUser]);
     expect(component.abgeschlosseneMeldungen).toEqual([rejectedAssignedToUser, completedAssignedToUser]);
     expect(component.offeneMeldungen).toEqual([newerUnassigned, unassigned]);
+  });
+
+  it('zeigt Bearbeitern die Statistik ihrer Stadt mit Anzahl pro Status und häufigster Kategorie', () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([]));
+    meldungenService.ladeStatistik.mockReturnValue(of(statistik(
+      { 'stadt-1': { EINGEREICHT: 2, KOMMENTIERT: 1, ERLEDIGT: 4 } },
+      'INFRASTRUKTUR'
+    )));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    expect(meldungenService.ladeStatistik).toHaveBeenCalledWith('stadt-1');
+    const section = fixture.nativeElement.querySelector('.statistik-section');
+    const kacheln = Array.from(section.querySelectorAll('.statistik-kachel') as NodeListOf<HTMLElement>)
+      .map((kachel) => [kachel.querySelector('dt')!.textContent!.trim(), kachel.querySelector('dd')!.textContent!.trim()]);
+    expect(kacheln).toEqual([
+      ['Gesamt', '7'],
+      ['Eingereicht', '2'],
+      ['In Bearbeitung', '0'],
+      ['Kommentiert', '1'],
+      ['Erledigt', '4'],
+      ['Abgelehnt', '0']
+    ]);
+    expect(section.querySelector('.statistik-kategorie').textContent).toContain('Infrastruktur');
+  });
+
+  it('zeigt ohne Meldungen keine häufigste Kategorie an', () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement.querySelector('.statistik-section');
+    expect(section.querySelector('.statistik-gesamt dd').textContent.trim()).toBe('0');
+    expect(section.querySelector('.statistik-kategorie').textContent).toContain('Keine Meldungen');
+  });
+
+  it('zeigt einen Fehler, wenn die Statistik nicht geladen werden kann', () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' });
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([]));
+    meldungenService.ladeStatistik.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.statistik-section [role="alert"]').textContent)
+      .toContain('Die Statistik konnte nicht geladen werden.');
+    expect(fixture.nativeElement.querySelector('.statistik-liste')).toBeNull();
+  });
+
+  it('lädt für Bürger keine Statistik', () => {
+    sessionService.getCurrentUser.mockReturnValue({ id: 'buerger-1', rolle: 'BUERGER' });
+    meldungenService.findeMeldungenFuerBuerger.mockReturnValue(of([]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+
+    expect(meldungenService.ladeStatistik).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.statistik-section')).toBeNull();
+  });
+
+  it('lädt die Statistik nach dem Zuordnen einer Meldung neu', () => {
+    const user: NutzerSitzung = { id: 'bearbeiter-1', rolle: 'BEARBEITER', stadtId: 'stadt-1' };
+    const offen = report('meldung-1', 'buerger-1', null);
+    sessionService.getCurrentUser.mockReturnValue(user);
+    meldungenService.findeAlleMeldungen.mockReturnValue(of([offen]));
+    meldungenService.weiseBearbeiterZu.mockReturnValue(of({ ...offen, bearbeiterId: user.id, status: 'IN_BEARBEITUNG' }));
+    component.ngOnInit();
+    component.oeffneMeldung(offen);
+
+    component.weiseMeldungMirZu();
+
+    expect(meldungenService.ladeStatistik).toHaveBeenCalledTimes(2);
   });
 
   it('öffnet Bürgern das Formular mit Kategorie, Betreff, Meldungstext und Bestätigen-Button', () => {
@@ -724,6 +798,16 @@ describe('DashboardComponent', () => {
 
     expect(meldungenService.hebeBearbeiterZuordnungAuf).not.toHaveBeenCalled();
   });
+
+  function statistik(
+    anzahlProStadtUndStatus: MeldungsStatistik['anzahlProStadtUndStatus'],
+    haeufigsteKategorie: MeldungsStatistik['haeufigsteKategorie'] = null
+  ): MeldungsStatistik {
+    const gesamt = Object.values(anzahlProStadtUndStatus)
+      .flatMap((proStatus) => Object.values(proStatus))
+      .reduce((summe, anzahl) => summe + (anzahl ?? 0), 0);
+    return { anzahlProStadtUndStatus, gesamt, haeufigsteKategorie };
+  }
 
   function report(
     id: string,
