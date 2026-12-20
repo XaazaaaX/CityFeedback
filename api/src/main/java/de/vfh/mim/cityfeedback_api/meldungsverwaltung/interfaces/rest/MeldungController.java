@@ -1,11 +1,14 @@
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest;
 
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.application.service.MeldungService;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Kategorie;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.BearbeiterAusgabeDto;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.BearbeiterZuweisenDto;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.KommentarEingabeDto;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.MeldungAusgabeDto;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.MeldungEinreichenDto;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.MeldungsStatistikDto;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.interfaces.rest.dto.StatusAendernDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -70,6 +73,23 @@ public class MeldungController {
                 .toList();
     }
 
+    @GetMapping("/statistik")
+    @Operation(summary = "Statistik pro Stadt und Status",
+            description = "Zählt die Meldungen pro Stadt und Status (Übung 7). Alle Filter sind optional und werden "
+                    + "kombiniert. Wird vom Bearbeiter-Dashboard genutzt.")
+    @ApiResponse(responseCode = "200", description = "Auswertung erstellt")
+    @ApiResponse(responseCode = "400", description = "Ungültiger Parameter (z. B. unbekannte Kategorie)",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public MeldungsStatistikDto statistik(
+            @Parameter(description = "Optional: nur Meldungen dieser Stadt")
+            @RequestParam(required = false) UUID stadtId,
+            @Parameter(description = "Optional: nur Meldungen dieser Kategorie")
+            @RequestParam(required = false) Kategorie kategorie,
+            @Parameter(description = "true: erledigte und abgelehnte Meldungen ausschließen")
+            @RequestParam(defaultValue = "false") boolean nurOffene) {
+        return MeldungsStatistikDto.von(service.erstelleStatistik(stadtId, kategorie, nurOffene));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Eine Meldung abrufen")
     @ApiResponse(responseCode = "200", description = "Meldung gefunden")
@@ -96,6 +116,21 @@ public class MeldungController {
                 .buildAndExpand(angelegt.id())
                 .toUri();
         return ResponseEntity.created(location).body(angelegt);
+    }
+
+    @GetMapping("/{id}/bearbeiter")
+    @Operation(summary = "Zugewiesenen Bearbeiter abfragen",
+            description = "Liefert den Bearbeiter der Meldung (Übung 7, Optional). Wird vom Frontend derzeit nicht "
+                    + "genutzt, kann aber über Swagger ausprobiert werden.")
+    @ApiResponse(responseCode = "200", description = "Bearbeiter zugewiesen")
+    @ApiResponse(responseCode = "204", description = "Kein Bearbeiter zugewiesen", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Meldung nicht gefunden",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<BearbeiterAusgabeDto> zugewiesenerBearbeiter(@PathVariable UUID id) {
+        return service.findeMeldung(id).zugewiesenerBearbeiter()
+                .map(BearbeiterAusgabeDto::new)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PutMapping("/{id}/bearbeiter")

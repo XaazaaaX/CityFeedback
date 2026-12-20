@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 export type Meldungskategorie = 'VERKEHR' | 'UMWELT' | 'INFRASTRUKTUR' | 'SONSTIGES';
 export type MeldungsEndstatus = 'ERLEDIGT' | 'ABGELEHNT';
+export type Meldungsstatus = 'EINGEREICHT' | 'IN_BEARBEITUNG' | 'KOMMENTIERT' | MeldungsEndstatus;
 
 export interface MeldungKommentar {
   betreff: string;
@@ -37,6 +38,13 @@ export interface NeuerKommentar {
   text: string;
 }
 
+/** Antwort von GET /api/meldungen/statistik. Städte und Status ohne Meldung fehlen in der Map. */
+export interface MeldungsStatistik {
+  anzahlProStadtUndStatus: Record<string, Partial<Record<Meldungsstatus, number>>>;
+  gesamt: number;
+  haeufigsteKategorie: Meldungskategorie | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MeldungenService {
   private readonly http = inject(HttpClient);
@@ -52,6 +60,10 @@ export class MeldungenService {
 
   findeMeldungenFuerStadt(stadtId: string): Observable<Meldung[]> {
     return this.http.get<Meldung[]>(this.apiUrl, { params: { stadtId } });
+  }
+
+  ladeStatistik(stadtId: string): Observable<MeldungsStatistik> {
+    return this.http.get<MeldungsStatistik>(`${this.apiUrl}/statistik`, { params: { stadtId } });
   }
 
   erstelleMeldung(melderId: string, meldung: NeueMeldung): Observable<Meldung> {

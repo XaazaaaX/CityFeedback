@@ -66,6 +66,25 @@ describe('MeldungenService', () => {
     request.flush([]);
   });
 
+  it('lädt die Statistik der Meldungen für eine Stadt', () => {
+    const statistik = {
+      anzahlProStadtUndStatus: { 'stadt-1': { EINGEREICHT: 2, ERLEDIGT: 1 } },
+      gesamt: 3,
+      haeufigsteKategorie: 'VERKEHR' as const
+    };
+    let ergebnis: unknown;
+
+    service.ladeStatistik('stadt-1').subscribe((antwort) => (ergebnis = antwort));
+
+    const request = http.expectOne((req) =>
+      req.url === '/api/meldungen/statistik'
+      && req.params.get('stadtId') === 'stadt-1'
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(statistik);
+    expect(ergebnis).toEqual(statistik);
+  });
+
   it('weist eine Meldung dem angegebenen Bearbeiter zu', () => {
     service.weiseBearbeiterZu('meldung-1', 'bearbeiter-1').subscribe();
 

@@ -10,6 +10,7 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Kateg
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Kommentar;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.MeldungInhalt;
+import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.MeldungsStatistik;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Status;
 import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,11 +26,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -423,6 +428,101 @@ class MeldungControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body))
                     .andExpect(status().isConflict());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/meldungen/statistik")
+    class Statistik {
+
+        private MeldungsStatistik statistik() {
+            Map<Status, Long> proStatus = new EnumMap<>(Status.class);
+            proStatus.put(Status.EINGEREICHT, 2L);
+            proStatus.put(Status.ERLEDIGT, 1L);
+            return new MeldungsStatistik(Map.of(STADT_ID, proStatus), 3L, Optional.of(Kategorie.VERKEHR));
+        }
+
+        @Test
+        @DisplayName("ohne Parameter: ruft den Service ohne Filter auf und liefert 200")
+        void ohneParameter() throws Exception {
+            when(service.erstelleStatistik(null, null, false)).thenReturn(statistik());
+
+            mvc.perform(get(URL + "/statistik"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.gesamt").value(3))
+                    .andExpect(jsonPath("$.haeufigsteKategorie").value("VERKEHR"))
+                    .andExpect(jsonPath("$.anzahlProStadtUndStatus['" + STADT_ID + "'].EINGEREICHT").value(2))
+                    .andExpect(jsonPath("$.anzahlProStadtUndStatus['" + STADT_ID + "'].ERLEDIGT").value(1));
+        }
+
+        @Test
+        @DisplayName("gibt Stadt, Kategorie und nurOffene an den Service weiter")
+        void mitAllenParametern() throws Exception {
+            when(service.erstelleStatistik(STADT_ID, Kategorie.UMWELT, true)).thenReturn(statistik());
+
+            mvc.perform(get(URL + "/statistik")
+                            .param("stadtId", STADT_ID.toString())
+                            .param("kategorie", "UMWELT")
+                            .param("nurOffene", "true"))
+                    .andExpect(status().isOk());
+            verify(service).erstelleStatistik(STADT_ID, Kategorie.UMWELT, true);
+        }
+
+        @Test
+        @DisplayName("liefert haeufigsteKategorie = null, wenn keine Meldung passt")
+        void ohneTreffer() throws Exception {
+            when(service.erstelleStatistik(null, null, false))
+                    .thenReturn(new MeldungsStatistik(Map.of(), 0L, Optional.empty()));
+
+            mvc.perform(get(URL + "/statistik"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.gesamt").value(0))
+                    .andExpect(jsonPath("$.haeufigsteKategorie").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("liefert 400 bei unbekannter Kategorie")
+        void unbekannteKategorie() throws Exception {
+            mvc.perform(get(URL + "/statistik").param("kategorie", "GIBTESNICHT"))
+                    .andExpect(status().isBadRequest());
+            verifyNoInteractions(service);
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/meldungen/{id}/bearbeiter")
+    class ZugewiesenerBearbeiter {
+
+        @Test
+        @DisplayName("liefert 200 mit der Id des Bearbeiters")
+        void zugewiesen() throws Exception {
+            when(service.findeMeldung(MELDUNG_ID))
+                    .thenReturn(meldung(MELDUNG_ID, Status.IN_BEARBEITUNG, BEARBEITER_ID, null));
+
+            mvc.perform(get(URL + "/" + MELDUNG_ID + "/bearbeiter"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.bearbeiterId").value(BEARBEITER_ID.toString()));
+        }
+
+        @Test
+        @DisplayName("liefert 204, wenn kein Bearbeiter zugewiesen ist")
+        void nichtZugewiesen() throws Exception {
+            when(service.findeMeldung(MELDUNG_ID))
+                    .thenReturn(meldung(MELDUNG_ID, Status.EINGEREICHT, null, null));
+
+            mvc.perform(get(URL + "/" + MELDUNG_ID + "/bearbeiter"))
+                    .andExpect(status().isNoContent())
+                    .andExpect(content().string(""));
+        }
+
+        @Test
+        @DisplayName("liefert 404, wenn die Meldung nicht existiert")
+        void nichtGefunden() throws Exception {
+            when(service.findeMeldung(UNBEKANNT_ID)).thenThrow(new MeldungNichtGefundenException(UNBEKANNT_ID));
+
+            mvc.perform(get(URL + "/" + UNBEKANNT_ID + "/bearbeiter"))
+                    .andExpect(status().isNotFound());
         }
     }
 }
