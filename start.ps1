@@ -30,10 +30,17 @@ function Fehler([string] $Text) {
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Fehler "Docker ist nicht installiert (https://docs.docker.com/desktop/setup/install/windows-install/)."
 }
-docker compose version *> $null
-if ($LASTEXITCODE -ne 0) { Fehler "Docker Compose (v2, 'docker compose') fehlt. Bitte Docker Desktop aktualisieren." }
-docker info *> $null
-if ($LASTEXITCODE -ne 0) { Fehler "Der Docker-Daemon laeuft nicht. Bitte Docker Desktop starten." }
+# Windows PowerShell 5.1 macht bei "Stop" aus jeder umgeleiteten stderr-Zeile (auch aus blossen
+# Warnungen) einen Abbruch. Deshalb gilt hier, nur innerhalb der Funktion, "Continue";
+# entschieden wird allein ueber den Exitcode.
+function Docker-Erfolgreich {
+    $ErrorActionPreference = "Continue"
+    docker @args *> $null
+    return ($LASTEXITCODE -eq 0)
+}
+
+if (-not (Docker-Erfolgreich compose version)) { Fehler "Docker Compose (v2, 'docker compose') fehlt. Bitte Docker Desktop aktualisieren." }
+if (-not (Docker-Erfolgreich info)) { Fehler "Der Docker-Daemon laeuft nicht. Bitte Docker Desktop starten." }
 
 function Compose-Registry { docker compose -f docker-compose.yml @args }
 function Compose-Build    { docker compose -f docker-compose.yml -f docker-compose.build.yml @args }
