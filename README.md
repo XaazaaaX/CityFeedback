@@ -18,6 +18,7 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Konzept: Continuous Deployment](#konzept-continuous-deployment)
   - [Bonus: Erweiterungen der Pipeline](#bonus-erweiterungen-der-pipeline)
   - [Anwendung mit Docker starten](#anwendung-mit-docker-starten)
+  - [Testuser und Testdaten](#testuser-und-testdaten)
 - [Übung 3: UML & OOD (DDD)](#übung-3-uml--ood-ddd)
   - [Event Storming durchführen](#event-storming-durchführen)
   - [Domain-Modell (grobe Gesamtsicht)](#domain-modell-grobe-gesamtsicht)
@@ -367,6 +368,51 @@ docker compose down
 - **Private Pakete:** Sind die Images auf GitHub nicht öffentlich, vorher `docker login ghcr.io` mit dem GitHub-Namen und einem Personal Access Token mit `read:packages`.
 - **Apple Silicon / ARM:** Die Pipeline baut nur `linux/amd64`. Das Skript startet die Images dann per Emulation; `build` baut sie dagegen nativ.
 - **Linux / macOS:** Falls `./start.sh` nicht ausführbar ist, einmal `chmod +x start.sh` oder `bash start.sh` verwenden.
+
+## Testuser und Testdaten
+
+Im Profil `dev` (Standard, auch mit Docker) legt die API bei jedem Start Testuser, Städte, Meldungen und Benachrichtigungen an. Zum Anmelden in der Weboberfläche genügt die E-Mail-Adresse, ein Passwort gibt es nicht. Änderungen gehen beim Neustart der API verloren, danach gelten wieder diese Ausgangsdaten.
+
+**Bürger**
+
+| Name | E-Mail (Login) | Eigene Meldungen | Ungelesene Benachrichtigungen | Id |
+| :--- | :--- | :---: | :---: | :--- |
+| Max Mustermann | `max.mustermann@example.com` | 3 | 7 | `11111111-1111-1111-1111-111111111111` |
+| Erika Musterfrau | `erika.musterfrau@example.com` | 3 | 8 | `11111111-1111-1111-1111-111111111112` |
+| Felix Schneider | `felix.schneider@example.com` | 2 | 5 | `11111111-1111-1111-1111-111111111113` |
+| Laura Fischer | `laura.fischer@example.com` | 2 | 3 | `11111111-1111-1111-1111-111111111114` |
+| Simon Weber | `simon.weber@example.com` | 0 | 0 | `11111111-1111-1111-1111-111111111115` |
+
+Simon Weber hat absichtlich keine Meldungen, damit sich die leere Ansicht zeigen lässt.
+
+**Bearbeiter**
+
+| Name | E-Mail (Login) | Stadt | Abteilung | Laufende Meldungen | Abgeschlossene Meldungen | Id |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- |
+| Anna Schmidt | `anna.schmidt@stadt.de` | Brandenburg an der Havel | Tiefbauamt | 1 | 1 | `33333333-3333-3333-3333-333333333333` |
+| Jonas Müller | `jonas.mueller@stadt.de` | Potsdam | Umweltamt | 1 | 0 | `33333333-3333-3333-3333-333333333334` |
+| Elif Yilmaz | `elif.yilmaz@stadt.de` | Rathenow | Straßenverkehrsamt | 1 | 0 | `33333333-3333-3333-3333-333333333335` |
+| Lukas Becker | `lukas.becker@stadt.de` | Brandenburg an der Havel | Grünflächenamt | 1 | 0 | `33333333-3333-3333-3333-333333333336` |
+| Sophie Wagner | `sophie.wagner@stadt.de` | Potsdam | Ordnungsamt | 1 | 1 | `33333333-3333-3333-3333-333333333337` |
+
+Bearbeiter sehen im Dashboard zusätzlich die offenen, noch nicht zugewiesenen Meldungen ihrer Stadt, zu Beginn je eine.
+
+**Meldungen**
+
+| Betreff | Stadt | Kategorie | Bürger | Bearbeiter | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Straßenlaterne defekt | Brandenburg an der Havel | `INFRASTRUKTUR` | Max Mustermann | – | `EINGEREICHT` |
+| Schlagloch in der Hauptstraße | Brandenburg an der Havel | `VERKEHR` | Max Mustermann | Anna Schmidt | `IN_BEARBEITUNG` |
+| Abgebrochener Ast im Park | Brandenburg an der Havel | `UMWELT` | Felix Schneider | Lukas Becker | `KOMMENTIERT` |
+| Lose Gehwegplatte | Brandenburg an der Havel | `INFRASTRUKTUR` | Erika Musterfrau | Anna Schmidt | `ERLEDIGT` |
+| Zugeparkter Radweg | Potsdam | `VERKEHR` | Erika Musterfrau | – | `EINGEREICHT` |
+| Wilder Müll im Stadtpark | Potsdam | `UMWELT` | Erika Musterfrau | Jonas Müller | `KOMMENTIERT` |
+| Lärm in der Nacht | Potsdam | `SONSTIGES` | Laura Fischer | Sophie Wagner | `IN_BEARBEITUNG` |
+| Zaun des Nachbarn beschädigt | Potsdam | `SONSTIGES` | Max Mustermann | Sophie Wagner | `ABGELEHNT` |
+| Schaukel auf dem Spielplatz kaputt | Rathenow | `INFRASTRUKTUR` | Laura Fischer | – | `EINGEREICHT` |
+| Ampel ausgefallen | Rathenow | `VERKEHR` | Felix Schneider | Elif Yilmaz | `IN_BEARBEITUNG` |
+
+Die Ids der Testuser sind fest und lassen sich z. B. in der Swagger UI verwenden. Die Ids der Meldungen werden bei jedem Start neu erzeugt. Angelegt werden die Daten in `BuergerTestdaten`, `BearbeiterTestdaten`, `StadtTestdaten` und `MeldungTestdaten`; dass sie zusammenpassen, prüft `TestdatenZuordnungTest`.
 
 
 # Übung 3: UML & OOD (DDD)
