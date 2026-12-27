@@ -27,6 +27,9 @@ public class MeldungJpaEntity {
     @Column(name = "melder_id", nullable = false)
     private UUID melderId;
 
+    @Column(name = "stadt_id", nullable = false)
+    private UUID stadtId;
+
     @Column(name = "bearbeiter_id")
     private UUID bearbeiterId;
 
@@ -53,11 +56,12 @@ public class MeldungJpaEntity {
     protected MeldungJpaEntity() {
     }
 
-    public MeldungJpaEntity(UUID id, UUID melderId, UUID bearbeiterId, String kategorie,
+    public MeldungJpaEntity(UUID id, UUID melderId, UUID stadtId, UUID bearbeiterId, String kategorie,
                             String status, String betreff, String text,
                             LocalDateTime erstellZeitpunkt, List<KommentarJpaEmbeddable> kommentare) {
         this.id = id;
         this.melderId = melderId;
+        this.stadtId = stadtId;
         this.bearbeiterId = bearbeiterId;
         this.kategorie = kategorie;
         this.status = status;
@@ -73,6 +77,10 @@ public class MeldungJpaEntity {
 
     public UUID getMelderId() {
         return melderId;
+    }
+
+    public UUID getStadtId() {
+        return stadtId;
     }
 
     public UUID getBearbeiterId() {

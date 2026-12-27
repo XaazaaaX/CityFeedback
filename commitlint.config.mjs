@@ -1,4 +1,4 @@
-// Regeln für Commit-Messages (Conventional Commits), geprüft in .github/workflows/commitlint.yml
+// Regeln für Commit-Messages (Conventional Commits), geprüft im Job "commitlint" in .github/workflows/ci.yml
 // Format: <typ>(<optionaler scope>): <beschreibung>
 // Beispiel: feat(nutzerverwaltung): bearbeiter können ihre abteilung wechseln
 export default {

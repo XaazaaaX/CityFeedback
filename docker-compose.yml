@@ -1,0 +1,46 @@
+# CityFeedback mit Docker Compose: API (Spring Boot) + UI (Angular, ausgeliefert von nginx)
+#
+# Diese Datei zieht die fertigen Images aus der GitHub Container Registry (GHCR),
+# die die CI-Pipeline (.github/workflows/ci.yml, Job "docker") baut und pusht:
+#
+#   docker compose pull && docker compose up -d
+#
+# Lokal aus den Dockerfiles bauen statt ziehen (ergänzt "build" aus docker-compose.build.yml):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# Einfacher geht es mit den Startskripten start.sh (Linux/macOS) und start.ps1 / start.bat (Windows).
+#
+# Einstellbar über Umgebungsvariablen oder eine Datei .env neben dieser Datei:
+#   CITYFEEDBACK_TAG        Image-Tag aus der Registry: latest (main), dev, z. B. 1.4.0 ... (Standard: latest)
+#   UI_PORT                 Port der Weboberfläche auf dem Rechner (Standard: 8080)
+#   API_PORT                Port der API (Swagger UI, H2-Konsole) auf dem Rechner (Standard: 8081)
+#   SPRING_PROFILES_ACTIVE  Spring-Profil der API; "dev" lädt Testdaten (Standard: dev)
+#
+# Eine eigene Datenbank gibt es nicht: Die API nutzt H2 im Arbeitsspeicher,
+# die Daten gehen beim Neustart des API-Containers verloren.
+
+name: cityfeedback
+
+services:
+  api:
+    image: ghcr.io/xaazaaax/cityfeedback-api:${CITYFEEDBACK_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+    ports:
+      # Die UI braucht diesen Port nicht (sie spricht die API im Docker-Netz an),
+      # er ist nur für Swagger UI und H2-Konsole direkt vom Rechner aus gedacht
+      - "${API_PORT:-8081}:8080"
+    restart: unless-stopped
+
+  ui:
+    image: ghcr.io/xaazaaax/cityfeedback-ui:${CITYFEEDBACK_TAG:-latest}
+    environment:
+      # nginx leitet /api/** hierhin weiter (siehe app/nginx/default.conf.template);
+      # "api" ist der Service-Name oben
+      API_URL: http://api:8080
+    ports:
+      - "${UI_PORT:-8080}:8080"
+    depends_on:
+      - api
+    restart: unless-stopped

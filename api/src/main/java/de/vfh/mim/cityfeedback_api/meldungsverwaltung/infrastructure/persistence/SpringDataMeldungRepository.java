@@ -11,4 +11,6 @@ import java.util.UUID;
 interface SpringDataMeldungRepository extends JpaRepository<MeldungJpaEntity, UUID> {
 
     List<MeldungJpaEntity> findByMelderId(UUID melderId);
+
+    List<MeldungJpaEntity> findByStadtId(UUID stadtId);
 }

@@ -2,7 +2,7 @@ package de.vfh.mim.cityfeedback_api.nutzerverwaltung.infrastructure.persistence;
 
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.buerger.Buerger;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BuergerRepository;
 import org.springframework.stereotype.Repository;
 
@@ -44,5 +44,10 @@ public class JpaBuergerRepository implements BuergerRepository {
     @Override
     public boolean existsByEmail(Email email) {
         return jpaRepository.existsByEmail(email.value());
+    }
+
+    @Override
+    public Optional<Buerger> findByEmail(Email email) {
+        return jpaRepository.findByEmail(email.value()).map(BuergerMapper::toDomain);
     }
 }

@@ -5,7 +5,7 @@ import java.util.Optional;
 
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.buerger.Buerger;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 
 /**
  * Repository für Buerger (Domain-Layer).
@@ -26,4 +26,6 @@ public interface BuergerRepository {
     List<Buerger> findAll();
 
     boolean existsByEmail(Email email);
+
+    Optional<Buerger> findByEmail(Email email);
 }

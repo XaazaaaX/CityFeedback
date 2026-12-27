@@ -5,8 +5,10 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldu
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Status;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository.MeldungRepository;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,12 +28,24 @@ class JpaMeldungRepositoryTest {
     @Autowired
     private MeldungRepository repository;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     private static final UUID MELDER_1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID MELDER_2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID BEARBEITER = UUID.fromString("00000000-0000-0000-0000-000000000003");
+    private static final UUID STADT_1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID STADT_2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+    @BeforeEach
+    void legeStaedteAn() {
+        jdbc.update("INSERT INTO stadt (id, name) VALUES (?, ?)", STADT_1, "Stadt Eins");
+        jdbc.update("INSERT INTO stadt (id, name) VALUES (?, ?)", STADT_2, "Stadt Zwei");
+    }
 
     private Meldung neueMeldung(UUID melderId, String betreff) {
-        return Meldung.erstelleMeldung(melderId, Kategorie.VERKEHR, betreff, "Detailtext zu " + betreff);
+        UUID stadtId = melderId.equals(MELDER_2) ? STADT_2 : STADT_1;
+        return Meldung.erstelleMeldung(melderId, stadtId, Kategorie.VERKEHR, betreff, "Detailtext zu " + betreff);
     }
 
     @Test
@@ -53,6 +67,7 @@ class JpaMeldungRepositoryTest {
         Meldung entity = geladen.get();
         assertEquals(m.getId(), entity.getId());
         assertEquals(MELDER_1, entity.getMelderId());
+        assertEquals(STADT_1, entity.getStadtId());
         assertNull(entity.getBearbeiterId());
         assertEquals(Kategorie.VERKEHR, entity.getKategorie());
         assertEquals(Status.EINGEREICHT, entity.getStatus());
@@ -111,6 +126,18 @@ class JpaMeldungRepositoryTest {
         assertTrue(buerger1Meldungen.contains(m1));
         assertTrue(buerger1Meldungen.contains(m2));
         assertTrue(buerger2Meldungen.contains(m3));
+    }
+
+    @Test
+    @DisplayName("findByStadtId liefert nur Meldungen der angefragten Stadt")
+    void findByStadtId() {
+        Meldung inErsterStadt = neueMeldung(MELDER_1, "Stadt eins");
+        Meldung inZweiterStadt = neueMeldung(MELDER_2, "Stadt zwei");
+        repository.save(inErsterStadt);
+        repository.save(inZweiterStadt);
+
+        assertEquals(List.of(inErsterStadt), repository.findByStadtId(STADT_1));
+        assertEquals(List.of(inZweiterStadt), repository.findByStadtId(STADT_2));
     }
 
     @Test

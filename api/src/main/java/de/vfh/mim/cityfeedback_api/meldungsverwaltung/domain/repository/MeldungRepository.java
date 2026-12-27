@@ -1,7 +1,7 @@
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository;
 
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
-import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,4 +25,6 @@ public interface MeldungRepository {
      * Findet alle Meldungen eines Bürgers anhand seiner UUID.
      */
     List<Meldung> findByMelderId(UUID melderId);
+
+    List<Meldung> findByStadtId(UUID stadtId);
 }

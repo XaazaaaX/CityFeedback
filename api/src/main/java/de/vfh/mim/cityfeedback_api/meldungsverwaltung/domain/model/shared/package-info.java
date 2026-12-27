@@ -1,4 +1,4 @@
 /**
- * Gemeinsame Value Objects der Meldungsverwaltung (z. B. Id).
+ * Gemeinsame Value Objects innerhalb der Meldungsverwaltung.
  */
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared;

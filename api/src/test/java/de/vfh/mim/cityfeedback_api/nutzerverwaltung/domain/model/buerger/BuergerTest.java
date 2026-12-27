@@ -1,7 +1,7 @@
 package de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.buerger;
 
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Nachname;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Vorname;
 import org.junit.jupiter.api.DisplayName;

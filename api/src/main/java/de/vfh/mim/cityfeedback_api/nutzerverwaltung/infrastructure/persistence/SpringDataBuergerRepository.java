@@ -2,6 +2,7 @@ package de.vfh.mim.cityfeedback_api.nutzerverwaltung.infrastructure.persistence;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -12,4 +13,6 @@ import java.util.UUID;
 interface SpringDataBuergerRepository extends JpaRepository<BuergerJpaEntity, UUID> {
 
     boolean existsByEmail(String email);
+
+    Optional<BuergerJpaEntity> findByEmail(String email);
 }

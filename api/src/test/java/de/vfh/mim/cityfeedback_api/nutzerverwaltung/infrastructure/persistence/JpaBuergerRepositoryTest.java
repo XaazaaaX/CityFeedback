@@ -110,4 +110,14 @@ class JpaBuergerRepositoryTest {
         assertTrue(repository.existsByEmail(Email.of(" VORHANDEN@EXAMPLE.COM ")));
         assertFalse(repository.existsByEmail(Email.of("unbekannt@example.com")));
     }
+
+    @Test
+    @DisplayName("findByEmail lädt den passenden Bürger und liefert leer für unbekannte Adressen")
+    void findByEmail() {
+        Buerger buerger = neuerBuerger("vorhanden@example.com");
+        repository.save(buerger);
+
+        assertEquals(buerger, repository.findByEmail(Email.of(" VORHANDEN@EXAMPLE.COM ")).orElseThrow());
+        assertTrue(repository.findByEmail(Email.of("unbekannt@example.com")).isEmpty());
+    }
 }

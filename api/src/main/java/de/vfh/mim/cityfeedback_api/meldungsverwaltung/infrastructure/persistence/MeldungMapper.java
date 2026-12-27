@@ -5,7 +5,7 @@ import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Komme
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.MeldungInhalt;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Status;
-import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 
 import java.util.List;
 
@@ -30,6 +30,7 @@ final class MeldungMapper {
         return new MeldungJpaEntity(
                 meldung.getId().value(),
                 meldung.getMelderId(),
+                meldung.getStadtId(),
                 meldung.getBearbeiterId(),
                 meldung.getKategorie().name(),
                 meldung.getStatus().name(),
@@ -59,6 +60,7 @@ final class MeldungMapper {
                 Kategorie.valueOf(entity.getKategorie()),
                 Status.valueOf(entity.getStatus()),
                 entity.getMelderId(),
+                entity.getStadtId(),
                 entity.getBearbeiterId(),
                 kommentare);
     }

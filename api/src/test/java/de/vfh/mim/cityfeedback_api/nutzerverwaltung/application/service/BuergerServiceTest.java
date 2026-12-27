@@ -6,7 +6,7 @@ import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.exception.Buerge
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.exception.EmailBereitsVergebenException;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.buerger.Buerger;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository.BuergerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +44,11 @@ class BuergerServiceTest {
         @Override
         public boolean existsByEmail(Email email) {
             return buergerList.stream().anyMatch(b -> b.getEmail().equals(email));
+        }
+
+        @Override
+        public Optional<Buerger> findByEmail(Email email) {
+            return buergerList.stream().filter(b -> b.getEmail().equals(email)).findFirst();
         }
     }
 

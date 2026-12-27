@@ -1,7 +1,7 @@
 package de.vfh.mim.cityfeedback_api.meldungsverwaltung.infrastructure.persistence;
 
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.meldung.Meldung;
-import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 import de.vfh.mim.cityfeedback_api.meldungsverwaltung.domain.repository.MeldungRepository;
 import org.springframework.stereotype.Repository;
 
@@ -41,6 +41,13 @@ public class JpaMeldungRepository implements MeldungRepository {
     @Override
     public List<Meldung> findByMelderId(UUID melderId) {
         return jpaRepository.findByMelderId(melderId).stream()
+                .map(MeldungMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<Meldung> findByStadtId(UUID stadtId) {
+        return jpaRepository.findByStadtId(stadtId).stream()
                 .map(MeldungMapper::toDomain)
                 .toList();
     }

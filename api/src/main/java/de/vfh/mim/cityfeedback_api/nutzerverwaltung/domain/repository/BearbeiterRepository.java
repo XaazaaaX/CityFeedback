@@ -2,7 +2,7 @@ package de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.repository;
 
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.bearbeiter.Bearbeiter;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Email;
-import de.vfh.mim.cityfeedback_api.nutzerverwaltung.domain.model.shared.Id;
+import de.vfh.mim.cityfeedback_api.shared.Id;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,4 +26,6 @@ public interface BearbeiterRepository {
     List<Bearbeiter> findAll();
 
     boolean existsByEmail(Email email);
+
+    Optional<Bearbeiter> findByEmail(Email email);
 }
