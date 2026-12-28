@@ -95,11 +95,11 @@ Das Frontend unter `app/` ist eine Single-Page-Anwendung aus Standalone-Komponen
 
 ## Was ist Git und warum sollte es verwendet werden?
 
-Git ist eine Software zur Versionierung von Dateien, die es Teams ermöglicht, zeitgleich an einem Projekt und sogar gleichen Projektdateien zu arbeiten und diese im Anschluss zusammenzuführen.
+Git ist eine Software zur Versionierung von Dateien, die es Teams ermöglicht, zeitgleich an einem Projekt und sogar an denselben Projektdateien zu arbeiten und diese im Anschluss zusammenzuführen.
 
 Werden die Projektdateien über Git verwaltet, können Teammitglieder auf separaten (Feature-)Branches arbeiten und diese anschließend auf einem Haupt-Branch zusammenführen. Die so entstehenden Unterschiede (gelöschte, geänderte, hinzugefügte Zeilen) sind klar erkennbar. Ggf. entstehende Merge-Konflikte können kontrolliert behoben werden.
 
-Da jeder commit eine eindeutige Identifizierung hat, ist es möglich, die Historie eines Projekts nachzuvollziehen und notfalls zu einem früheren Projektstand zurückzukehren.
+Da jeder Commit eine eindeutige Identifizierung hat, ist es möglich, die Historie eines Projekts nachzuvollziehen und notfalls zu einem früheren Projektstand zurückzukehren.
 
 ## Grundlegende Git-Befehle – Spickzettel & Referenz
 
@@ -109,7 +109,7 @@ Eine strukturierte Übersicht der wichtigsten Git-Befehle.
 
 | Befehl | Beschreibung |
 | :--- | :--- |
-| `git config --global user.name [name]` | Schreibt den Usernamen in der Git-Konfiguration. |
+| `git config --global user.name [name]` | Schreibt den Usernamen in die Git-Konfiguration. |
 | `git config --global user.email [email]` | Hiermit wird die Mail-Adresse des Users in der Git-Konfiguration hinterlegt. |
 
 
@@ -183,7 +183,8 @@ Eine strukturierte Übersicht der wichtigsten Git-Befehle.
 
 | Befehl | Beschreibung |
 | :--- | :--- |
-| `git reset HEAD <datei>` | Entfernt eine Datei aus der Staging Area (Inhalt bleibt im Arbeitsverzeichnis erhalten). |
+| `git restore --staged <datei>` | Entfernt eine Datei aus der Staging Area (Inhalt bleibt im Arbeitsverzeichnis erhalten). |
+| `git reset HEAD <datei>` | Ältere Schreibweise mit derselben Wirkung wie `git restore --staged`. |
 | `git rm <datei>` | Löscht eine Datei aus dem Dateisystem und aus dem Index. |
 | `git rm --cached <datei>` | Entfernt die Datei nur aus dem Git-Tracking, behält sie aber lokal auf der Festplatte. |
 | `git mv <alt> <neu>` | Verschiebt oder benennt eine Datei um und aktualisiert den Index automatisch. |
@@ -195,11 +196,11 @@ Quellen:
 
 ## Branches und der Umgang mit Merge-Konflikten
 
-Branches erlauben es, an verschiedenen Aufgaben gleichzeitig zu arbeiten. Jeder Branch kann eigene commits und damit eigene Änderungen tragen.
+Branches erlauben es, an verschiedenen Aufgaben gleichzeitig zu arbeiten. Jeder Branch kann eigene Commits und damit eigene Änderungen tragen.
 Typischerweise bestehen Projekte aus einem Haupt-Branch (main oder master), auf dem immer das stabile, funktionierende Programm laufen sollte, sowie Branches für neue Features und Bugfixes.
 Sobald ein Bugfix oder ein neues Feature auf einem separaten Branch fertig ist und ausreichend getestet wurde, kann über einen Pull-Request die Anpassung in das Haupt-Projekt übernommen werden.
 
-Sollte in der Zwischenzeit eine Datei sowohl im Haupt- als auch im Feature-Branch geändert worden sein, kommt es bei einem Pull zu einem Merge-Konflikt. Zum Auflösen von Merge-Konflikten werden alle Konflikte verglichen und jeweils entschieden, welche der Änderungen behalten werden soll.
+Wurden in der Zwischenzeit im Haupt- und im Feature-Branch dieselben Stellen einer Datei unterschiedlich geändert, kommt es beim Zusammenführen (Merge) zu einem Merge-Konflikt. Das kann beim Mergen eines Branches, bei einem Pull-Request oder bei einem Pull passieren. Änderungen an verschiedenen Stellen derselben Datei führt Git in der Regel automatisch zusammen. Zum Auflösen von Merge-Konflikten werden die widersprüchlichen Stellen verglichen und es wird jeweils entschieden, welche der Änderungen behalten werden sollen.
 
 
 ## Git mit IntelliJ benutzen:
@@ -209,7 +210,7 @@ IntelliJ IDEA bietet eine grafische Benutzeroberfläche, mit der sich Git-Reposi
 
 ### 1. Git-Repository erstellen und verbinden
 
-Wenn ein neues Projekt angelegt wurde, kann dieses über den oberen Menüpunkt "Git" → "GitHub" → "Share Project on GitHub" direkt auf GitHub veröffentlicht werden. Alternativ lässt sich über "Git" → "GitLab" → "Share Project" on GitLab ein Repository auf GitLab erstellen.
+Wenn ein neues Projekt angelegt wurde, kann dieses über den oberen Menüpunkt "Git" → "GitHub" → "Share Project on GitHub" direkt auf GitHub veröffentlicht werden. Alternativ lässt sich über "Git" → "GitLab" → "Share Project on GitLab" ein Repository auf GitLab erstellen.
 
 Über die Option "Create Git Repository..." besteht außerdem die Möglichkeit, zunächst ein lokales Git-Repository anzulegen, ohne dieses direkt auf einer Plattform zu veröffentlichen.
 
@@ -271,7 +272,7 @@ Dieser Bereich zeigt eine Übersicht verschiedener Tools und Plattformen, die im
 | `GitHub` | Der weltweite Marktführer mit riesiger Community, integriertem Issue-Tracking, Pull Requests und GitHub Actions für CI/CD | [Link](https://github.com/) |
 | `GitLab` | Eine umfassende DevSecOps-Plattform mit starkem Fokus auf integriertes CI/CD, Wikis und Projektmanagement (auch als Self-Hosting-Variante beliebt) | [Link](https://about.gitlab.com/de-de/) |
 | `Bitbucket` | Die Plattform von Atlassian, die sich nahtlos mit Jira und Confluence verknüpft. | [Link](https://bitbucket.org/) |
-| `Gitea` |  Sehr leichte, quelloffene Git-Hosting-Lösungen, die sich hervorragend auf einem eigenen Server (Self-Hosting) betreiben lassen. | [Link](https://about.gitea.com/) |
+| `Gitea` | Eine sehr leichte, quelloffene Git-Hosting-Lösung, die sich hervorragend auf einem eigenen Server (Self-Hosting) betreiben lässt. | [Link](https://about.gitea.com/) |
 
 ### Tools
 
@@ -281,7 +282,7 @@ Dieser Bereich zeigt eine Übersicht verschiedener Tools und Plattformen, die im
 | `Sourcetree` | Ein kostenloser Client von Atlassian mit guter Bitbucket- und Jira-Integration sowie übersichtlichen Diff-Ansichten. | [Link](https://www.sourcetreeapp.com/) |
 | `GitHub Desktop` | Einsteigerfreundlicher, kostenloser offizieller Client von GitHub für einfache Workflows. | [Link](https://github.com/apps/desktop) |
 
-Weiter gibt es für die verschiedenen IDEs Erweiterungen, oder bereits bestehende Integrationen, die gut genutzt werden können.
+Weiter gibt es für die verschiedenen IDEs Erweiterungen oder bereits bestehende Integrationen, die gut genutzt werden können.
 
 ---
 
