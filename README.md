@@ -3,6 +3,10 @@
 Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
 
 ## Inhaltsverzeichnis
+- [Projektüberblick](#projektüberblick)
+  - [Was ist CityFeedback?](#was-ist-cityfeedback)
+  - [Aufbau und Technik](#aufbau-und-technik)
+  - [Frontend (Angular)](#frontend-angular)
 - [Übung 1: Einführung in Git](#übung-1-einführung-in-git)
   - [Was ist Git und warum sollte es verwendet werden?](#was-ist-git-und-warum-sollte-es-verwendet-werden)
   - [Grundlegende Git-Befehle – Spickzettel & Referenz](#grundlegende-git-befehle--spickzettel--referenz)
@@ -18,6 +22,8 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Konzept: Continuous Deployment](#konzept-continuous-deployment)
   - [Bonus: Erweiterungen der Pipeline](#bonus-erweiterungen-der-pipeline)
   - [Anwendung mit Docker starten](#anwendung-mit-docker-starten)
+  - [Anwendung ohne Docker starten](#anwendung-ohne-docker-starten)
+  - [Tests ausführen](#tests-ausführen)
   - [Testuser und Testdaten](#testuser-und-testdaten)
 - [Übung 3: UML & OOD (DDD)](#übung-3-uml--ood-ddd)
   - [Event Storming durchführen](#event-storming-durchführen)
@@ -35,6 +41,54 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Bereich 2: Auswertung der Meldungen pro Stadt und Status](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)
   - [Bereich 3: Bearbeiter-Zuweisung mit Optional](#bereich-3-bearbeiter-zuweisung-mit-optional)
   - [Endpunkte zum Ausprobieren](#endpunkte-zum-ausprobieren)
+
+
+# Projektüberblick
+
+## Was ist CityFeedback?
+
+CityFeedback ist eine Webanwendung, über die Bürger:innen ihrer Stadt Anliegen melden, z. B. ein Schlagloch, eine defekte Straßenlaterne oder wilden Müll. Bearbeiter:innen der Stadt übernehmen die Meldung, kommentieren sie und schließen sie ab. Über jeden Schritt wird die meldende Person in der Anwendung benachrichtigt.
+
+| Rolle | Funktionen |
+| :--- | :--- |
+| **Bürger** | registrieren, anmelden, Meldung einreichen (Stadt, Kategorie, Betreff, Text), eigene Meldungen mit Status und Kommentaren ansehen, Benachrichtigungen lesen |
+| **Bearbeiter** | anmelden, Meldungen der eigenen Stadt ansehen, übernehmen und wieder freigeben, kommentieren, als erledigt oder abgelehnt abschließen, Statistik der eigenen Stadt ansehen |
+
+**Bekannte Einschränkungen:** Die Anmeldung prüft nur die E-Mail-Adresse, es gibt weder Passwörter noch eine Rechteprüfung in der API. Die Daten liegen in einer H2-Datenbank im Arbeitsspeicher und gehen beim Neustart der API verloren.
+
+## Aufbau und Technik
+
+| Ordner / Datei | Inhalt | Technik |
+| :--- | :--- | :--- |
+| `api/` | Backend: Fachlogik nach DDD, REST-Schnittstelle, Datenhaltung | Java 25, Spring Boot 4, Spring Data JPA, H2, springdoc (Swagger UI) |
+| `app/` | Frontend: Weboberfläche | Angular 22, TypeScript, RxJS; im Docker-Image ausgeliefert von nginx |
+| `.github/` | CI/CD-Pipeline | GitHub Actions |
+| `docker-compose*.yml`, `start.*` | Start von API und UI mit Docker | Docker Compose, Bash, PowerShell |
+
+**Weiterlesen**
+
+- Starten: [mit Docker](#anwendung-mit-docker-starten) oder [ohne Docker](#anwendung-ohne-docker-starten), danach mit einem der [Testuser](#testuser-und-testdaten) anmelden
+- Architektur: [Bounded Contexts](#bounded-contexts) und [Paketstruktur](#paketstruktur-java)
+- Der gesamte Code einfach erklärt, mit Glossar und Prüfungsfragen: [doc/projekt-erklaerung.md](doc/projekt-erklaerung.md)
+- Branches, Commit-Messages und Code-Stil: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Frontend (Angular)
+
+Das Frontend unter `app/` ist eine Single-Page-Anwendung aus Standalone-Komponenten. Es enthält keine eigene Fachlogik: Welche Statuswechsel erlaubt sind, entscheidet das Backend, die Oberfläche blendet nur unpassende Aktionen aus.
+
+| Route | Komponente | Inhalt |
+| :--- | :--- | :--- |
+| `/` | `HomeComponent` | Startseite mit Erklärung des Ablaufs |
+| `/registration` | `RegistrationComponent` | Konto für Bürger anlegen |
+| `/login` | `LoginComponent` | Anmeldung mit der E-Mail-Adresse, für beide Rollen |
+| `/dashboard` | `DashboardComponent` | je nach Rolle unterschiedliche Ansicht (siehe unten); ohne Anmeldung Weiterleitung zu `/login` |
+
+- **Dashboard für Bürger:** neue Meldung einreichen, eigene Meldungen mit Status und Kommentaren.
+- **Dashboard für Bearbeiter:** Statistik der eigenen Stadt, zugewiesene, offene und abgeschlossene Meldungen; in der Detailansicht übernehmen, freigeben, kommentieren, erledigen und ablehnen.
+- **Benachrichtigungen:** Die Glocke im Header (`NotificationBellComponent`) zeigt Bürgern die Anzahl ungelesener Benachrichtigungen und fragt sie alle 30 Sekunden ab. Ein Klick auf eine Benachrichtigung öffnet die zugehörige Meldung.
+- **API-Zugriff:** Eigene Services kapseln die HTTP-Aufrufe (`MeldungenService`, `NutzerService`, `StaedteService`, `BenachrichtigungenService`). Alle Aufrufe gehen relativ an `/api/...`; in der Entwicklung leitet `proxy.conf.js` sie an die API weiter, im Docker-Betrieb nginx.
+- **Sitzung:** `SessionService` hält Id, Rolle und Stadt des angemeldeten Nutzers in einem Signal und im `sessionStorage` des Browsers.
+- **Tests:** Vitest, je Komponente und Service eine `*.spec.ts` (Ausnahmen: `home`, `footer`, `session.service.ts`).
 
 
 # Übung 1: Einführung in Git
@@ -287,25 +341,135 @@ Der `main`-Branch ist geschützt (protected) und nimmt keine direkten Pushes von
 
 ## Konzept: Aufbau der Pipeline
 
-<img width="1632" height="1351" alt="Image" src="https://github.com/user-attachments/assets/44931d61-ed45-4173-948f-6f8761c55c7c" />
+Die Jobs in `.github/workflows/ci.yml` bilden eine Kette; jede Stufe startet erst, wenn die vorherige erfolgreich war. Was genau läuft, hängt vom Auslöser ab.
 
+**Diagramm 1: Pull Request auf `main`, einschließlich Merge**
+
+```mermaid
+flowchart LR
+  subgraph PR["1.&nbsp;Main‑Branch:&nbsp;Pull&nbsp;Request"]
+    direction LR
+    S1(("PR")):::kreis --> C1("<b>Commitlint</b><br/>entfällt bei<br/>dev → main"):::commit --> L1
+    L1("<b>Lint</b><br/>Checkstyle<br/>(Backend)"):::qualitaet
+    subgraph BE1["Backend"]
+      TA1("<b>Test</b><br/>JUnit, ArchUnit,<br/>Coverage, SBOM"):::qualitaet
+    end
+    subgraph FE1["Frontend"]
+      TU1("<b>Test</b><br/>Vitest,<br/>Coverage, SBOM"):::qualitaet
+    end
+    L1 --> TA1
+    L1 --> TU1
+    TA1 --> V1("<b>Release-Vorschau</b><br/>Dry-Run"):::release
+    TU1 --> V1
+    V1 --> D1("<b>Images</b><br/>nur testweise<br/>bauen"):::docker --> M1("<b>Merge</b><br/>PR genehmigt &<br/>in main gemergt"):::merge
+  end
+  classDef qualitaet fill:#dae8fc,stroke:#6c8ebf,color:#000
+  classDef commit fill:#fff2cc,stroke:#d6b656,color:#000
+  classDef release fill:#d5e8d4,stroke:#82b366,color:#000
+  classDef docker fill:#e1d5e7,stroke:#9673a6,color:#000
+  classDef merge fill:#f5f5f5,stroke:#666666,color:#000
+  classDef kreis fill:#fff,stroke:#000,stroke-width:2px,color:#000
+  style BE1 fill:#f0fdfa,stroke:#2dd4bf,color:#000
+  style FE1 fill:#fff7ed,stroke:#fb923c,color:#000
+  style PR fill:#ffffff,stroke:#000000,color:#000
+```
+
+```mermaid
+flowchart LR
+  subgraph MG["2.&nbsp;Main‑Branch:&nbsp;nach&nbsp;dem&nbsp;Merge"]
+    direction LR
+    S2(("Merge")):::kreis --> L2
+    L2("<b>Lint</b><br/>Checkstyle<br/>(Backend)"):::qualitaet
+    subgraph BE2["Backend"]
+      TA2("<b>Test</b><br/>JUnit, ArchUnit,<br/>Coverage, SBOM"):::qualitaet
+    end
+    subgraph FE2["Frontend"]
+      TU2("<b>Test</b><br/>Vitest,<br/>Coverage, SBOM"):::qualitaet
+    end
+    L2 --> TA2
+    L2 --> TU2
+    TA2 --> R2("<b>Semantic Release</b><br/>Version · Tag ·<br/>GitHub Release"):::release
+    TU2 --> R2
+    R2 --> D2("<b>Release-Image</b><br/>bauen & in<br/>Registry pushen<br/><i>z. B. 1.4.2 · 1.4<br/>· latest</i>"):::docker
+    D2 --> N2("<b>Release Notes</b><br/>Images verlinken"):::release --> E2(((" "))):::kreis
+    D2 -. "keine neue Version" .-> E2
+  end
+  classDef qualitaet fill:#dae8fc,stroke:#6c8ebf,color:#000
+  classDef release fill:#d5e8d4,stroke:#82b366,color:#000
+  classDef docker fill:#e1d5e7,stroke:#9673a6,color:#000
+  classDef kreis fill:#fff,stroke:#000,stroke-width:2px,color:#000
+  style BE2 fill:#f0fdfa,stroke:#2dd4bf,color:#000
+  style FE2 fill:#fff7ed,stroke:#fb923c,color:#000
+  style MG fill:#ffffff,stroke:#000000,color:#000
+```
+
+**Diagramm 2: Push oder Pull Request auf `dev` und weiteren Branches**
+
+```mermaid
+flowchart LR
+  subgraph DV["Dev‑Branch&nbsp;und&nbsp;weitere&nbsp;Branches"]
+    direction LR
+    S1(("Push / PR")):::kreis --> C1("<b>Commitlint</b><br/>Conventional<br/>Commits prüfen"):::commit --> L1
+    L1("<b>Lint</b><br/>Checkstyle<br/>(Backend)"):::qualitaet
+    subgraph BE1["Backend"]
+      TA1("<b>Test</b><br/>JUnit, ArchUnit,<br/>Coverage, SBOM"):::qualitaet
+    end
+    subgraph FE1["Frontend"]
+      TU1("<b>Test</b><br/>Vitest,<br/>Coverage, SBOM"):::qualitaet
+    end
+    L1 --> TA1
+    L1 --> TU1
+    TA1 --> V1("<b>Release-Vorschau</b><br/>Dry-Run"):::release
+    TU1 --> V1
+    V1 --> D1("<b>Dev-Image</b> bauen<br/>bei Push auf dev<br/>auch in Registry<br/><i>Tag = dev</i>"):::docker --> E1(((" "))):::kreis
+  end
+  classDef qualitaet fill:#dae8fc,stroke:#6c8ebf,color:#000
+  classDef commit fill:#fff2cc,stroke:#d6b656,color:#000
+  classDef release fill:#d5e8d4,stroke:#82b366,color:#000
+  classDef docker fill:#e1d5e7,stroke:#9673a6,color:#000
+  classDef kreis fill:#fff,stroke:#000,stroke-width:2px,color:#000
+  style BE1 fill:#f0fdfa,stroke:#2dd4bf,color:#000
+  style FE1 fill:#fff7ed,stroke:#fb923c,color:#000
+  style DV fill:#ffffff,stroke:#000000,color:#000
+```
+
+**Legende**
+
+```mermaid
+flowchart LR
+  A("Qualität"):::qualitaet ~~~ B("Release"):::release ~~~ C("Commit-Prüfung"):::commit ~~~ D("Docker-Image & Registry"):::docker ~~~ E("Merge"):::merge
+  classDef qualitaet fill:#dae8fc,stroke:#6c8ebf,color:#000
+  classDef commit fill:#fff2cc,stroke:#d6b656,color:#000
+  classDef release fill:#d5e8d4,stroke:#82b366,color:#000
+  classDef docker fill:#e1d5e7,stroke:#9673a6,color:#000
+  classDef merge fill:#f5f5f5,stroke:#666666,color:#000
+```
+
+_Aufbau der CI/CD-Pipeline (Stand: Dezember 2026)_
+
+- **Weitere Branches:** Für einen Feature-Branch läuft Diagramm 2, sobald ein Pull Request nach `dev` offen ist, und dann bei jedem weiteren Push erneut. Ein Push ohne offenen Pull Request startet die Pipeline nicht.
+- **Unterschied zwischen Push und Pull Request auf `dev`:** Die Schritte sind gleich, nur werden die Images bei einem Pull Request gebaut, aber nicht in die Registry hochgeladen.
+- Reine Doku-Änderungen (`doc/`, `*.md`) lösen sie nicht aus. Von Hand lässt sie sich in GitHub Actions starten.
 
 **Erklärungen zu den einzelnen Schritten:**
 
-**Linting:**
-Im ersten Schritt wird der Quellcode statisch auf Stil- und Formatierungsfehler sowie auf typische Fehlerquellen geprüft. So wird ein einheitlicher Codestil im gesamten Team sichergestellt und einfache Fehler werden frühzeitig erkannt, noch bevor Tests oder Builds ausgeführt werden. Schlägt das Linting fehl, bricht die Pipeline ab.
+**1. Commitlinting:**
+Zuerst wird geprüft, ob die Commit-Nachrichten der Conventional-Commits-Spezifikation entsprechen (z. B. `feat:`, `fix:`, `chore:`). Sie sind die Grundlage für die automatische Versionierung. Bei Pull Requests von `dev` nach `main` und bei Pushes auf `main` entfällt die Prüfung, weil die Commits schon vorher geprüft wurden.
 
-**Tests:**
-Anschließend werden die automatisierten Tests ausgeführt, insbesondere Unit- und gegebenenfalls Integrationstests. Sie stellen sicher, dass bestehende Funktionalität durch neue Änderungen nicht beeinträchtigt wird. Nur wenn alle Tests erfolgreich sind, wird die Pipeline fortgesetzt. Optional kann hier zusätzlich die Testabdeckung (Code Coverage) erfasst und ausgewertet werden.
+**2. Linting:**
+Checkstyle prüft den Java-Code der API statisch auf Stil- und Formatierungsfehler sowie auf typische Fehlerquellen. So wird ein einheitlicher Codestil sichergestellt und einfache Fehler werden erkannt, noch bevor Tests oder Builds laufen. Schlägt das Linting fehl, bricht die Pipeline ab.
 
-**Build:**
-Im Build-Schritt wird die Anwendung kompiliert bzw. gebündelt und in eine auslieferbare Form gebracht. Dabei wird überprüft, ob sich der aktuelle Stand fehlerfrei bauen lässt. Die erzeugten Build-Artefakte können für die folgenden Schritte weiterverwendet werden.
+**3. Tests:**
+Die Tests von API (JUnit, inklusive Integrations- und ArchUnit-Tests) und UI (Vitest) laufen parallel. Sie stellen sicher, dass bestehende Funktionalität durch neue Änderungen nicht beeinträchtigt wird. Dabei wird die Testabdeckung erfasst (JaCoCo bzw. Vitest-Coverage) und je eine SBOM (Stückliste der Abhängigkeiten, CycloneDX) erzeugt. Eine Mindestabdeckung ist nicht festgelegt.
 
-**Commitlinting & Semantic Release:**
-Per Commitlinting wird geprüft, ob die Commit-Nachrichten einem festgelegten Format entsprechen, in der Regel der Conventional-Commits-Spezifikation (z. B. `feat:`, `fix:`, `chore:`). Auf dieser Grundlage ermittelt Semantic Release automatisch die nächste Versionsnummer nach Semantic Versioning (Major, Minor, Patch), erstellt einen Git-Tag und generiert ein Changelog. Dieser Schritt wird nur auf dem `main`-Branch ausgeführt, sodass Releases ausschließlich aus geprüftem und gemergtem Code entstehen.
+**4. Semantic Release:**
+Nur auf `main` ermittelt Semantic Release aus den Commit-Nachrichten die nächste Versionsnummer nach Semantic Versioning (Major, Minor, Patch), erstellt einen Git-Tag und ein GitHub Release mit Release Notes und JAR. So entstehen Releases ausschließlich aus geprüftem und gemergtem Code. In Pull Requests und auf `dev` läuft stattdessen eine Vorschau, die nichts veröffentlicht.
 
-**Docker Build & Image Registry:**
-Abschließend wird aus der Anwendung ein Docker-Image gebaut und mit der durch Semantic Release ermittelten Versionsnummer getaggt. Das Image wird anschließend in die GitHub Container Registry hochgeladen. Von dort kann es für das Deployment in die jeweiligen Zielumgebungen bezogen werden. Da jedes Image eindeutig versioniert ist, sind Deployments jederzeit nachvollziehbar und lassen sich bei Bedarf auf eine frühere Version zurücksetzen.
+**5. Docker Build & Image Registry:**
+Aus API und UI wird je ein Docker-Image gebaut. Einen eigenen Build-Job gibt es nicht mehr: Kompiliert wird in den Dockerfiles (Multi-Stage), nur das JAR für das GitHub Release baut Semantic Release selbst. In Pull Requests werden die Images nur testweise gebaut. Auf `dev` und `main` werden sie in die GitHub Container Registry hochgeladen, nach einem Release zusätzlich mit der Versionsnummer getaggt. Dadurch sind Deployments nachvollziehbar und lassen sich bei Bedarf auf eine frühere Version zurücksetzen.
+
+**6. Release Notes ergänzen:**
+Nach einem Release werden beide Images mit Tags und Digest in den Release Notes verlinkt.
 
 
 ## Konzept: Continuous Deployment
@@ -327,12 +491,13 @@ Für den Anfang würde sich ein VPS, da er sich mit wenig Aufwand an die bestehe
 
 ## Bonus: Erweiterungen der Pipeline
 
-Wir erweitern den geforderten Rahmen um Linting, Commitlinting, Semantic Release und die Bereitstellung unserer Anwendung als Docker-Image.
+Wir erweitern den geforderten Rahmen um Linting, Commitlinting, SBOMs, Semantic Release und die Bereitstellung unserer Anwendung als Docker-Image.
 
 | Erweiterung | Werkzeug | Nutzen |
 |---|---|---|
-| Linting | --- | Einheitlicher Code-Stil, frühe Fehlererkennung |
-| Commitlinting | --- | Einheitliche Commit-Messages nach Conventional Commits |
+| Linting | Checkstyle | Einheitlicher Code-Stil, frühe Fehlererkennung |
+| Commitlinting | commitlint | Einheitliche Commit-Messages nach Conventional Commits |
+| SBOM (Software Bill of Materials) | CycloneDX (Maven-Plugin, `npm sbom`) | Stückliste aller Abhängigkeiten von API und UI, Grundlage für die Prüfung auf bekannte Schwachstellen |
 | Semantic Release | semantic-release | Automatische Versionierung, Git-Tags und Release Notes |
 | Docker-Image | Docker Buildx, GHCR | Versionierte Images als Grundlage für das Deployment |
 
@@ -368,6 +533,46 @@ docker compose down
 - **Private Pakete:** Sind die Images auf GitHub nicht öffentlich, vorher `docker login ghcr.io` mit dem GitHub-Namen und einem Personal Access Token mit `read:packages`.
 - **Apple Silicon / ARM:** Die Pipeline baut nur `linux/amd64`. Das Skript startet die Images dann per Emulation; `build` baut sie dagegen nativ.
 - **Linux / macOS:** Falls `./start.sh` nicht ausführbar ist, einmal `chmod +x start.sh` oder `bash start.sh` verwenden.
+
+## Anwendung ohne Docker starten
+
+Für die Entwicklung lassen sich API und UI direkt starten. Voraussetzungen sind ein **JDK 25** und **Node.js 24** (die Versionen aus der Pipeline). Maven muss nicht installiert sein, der Maven Wrapper liegt im Projekt.
+
+**1. API starten** (erstes Terminal)
+
+```bash
+cd api
+chmod +x mvnw            # nur Linux / macOS, einmalig
+./mvnw spring-boot:run   # Windows: .\mvnw.cmd spring-boot:run
+```
+
+**2. UI starten** (zweites Terminal)
+
+```bash
+cd app
+npm ci                   # beim ersten Mal und nach Änderungen an package-lock.json
+npm start
+```
+
+| Was | Adresse |
+| :--- | :--- |
+| Weboberfläche | http://localhost:4200 |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| H2-Konsole | http://localhost:8080/h2-console (JDBC-URL `jdbc:h2:mem:cityfeedback`, Benutzer `sa`, kein Passwort) |
+
+- **Andere Ports als mit Docker:** Ohne Docker läuft die API auf `8080`, mit Docker liegt dort die Weboberfläche. Vorher also die Container stoppen (`./start.sh stop`), sonst ist der Port belegt.
+- **Profil:** Ohne Angabe startet die API im Profil `dev` und legt die [Testdaten](#testuser-und-testdaten) an.
+- **Beenden:** in beiden Terminals mit `Strg+C`.
+
+## Tests ausführen
+
+| Was | Befehl | Bericht |
+| :--- | :--- | :--- |
+| Tests der API inkl. Architekturregeln und Coverage | `cd api && ./mvnw test jacoco:report` | `api/target/site/jacoco/index.html` |
+| Nur Code-Stil der API | `cd api && ./mvnw checkstyle:check` | Ausgabe im Terminal |
+| Tests der UI mit Coverage | `cd app && npx ng test --watch=false` | `app/coverage/` |
+
+Die Tests der API brauchen keine laufende Anwendung und nutzen eine eigene H2-Datenbank im Arbeitsspeicher. Für die Tests der UI muss vorher einmal `npm ci` gelaufen sein.
 
 ## Testuser und Testdaten
 
@@ -489,10 +694,19 @@ classDiagram
     abteilung
   }
 
+  class Stadt {
+    <<Entity>>
+    id
+    name
+  }
+
   class Benachrichtigung {
     <<Entity>>
     id
-    neuerStatus
+    art
+    nachricht
+    erstelltAm
+    gelesen
   }
 
   class Kategorie {
@@ -510,27 +724,30 @@ classDiagram
   Meldung "1" *-- "1" Status
   Meldung "1" *-- "0..*" Kommentar : verfügt über
 
-  Bearbeiter "1" --> "0..*" Meldung : bearbeitet
+  Bearbeiter "0..1" --> "0..*" Meldung : bearbeitet
   Buerger "1" --> "0..*" Meldung : erstellt
-  Benachrichtigung "1" --> "0..*" Kommentar : löst aus
-  Benachrichtigung "1" --> "1" Buerger : erhält
+  Meldung "0..*" --> "1" Stadt : betrifft
+  Bearbeiter "0..*" --> "1" Stadt : arbeitet für
+  Meldung "1" --> "1..*" Benachrichtigung : löst aus
+  Buerger "1" --> "0..*" Benachrichtigung : erhält
 
 ```
 _Abb. 3 : Domain-Modell Klassendiagramm_ 
 
-**Beziehungen:** Ein Bürger kann mehrere Meldungen einreichen. Eine Meldung kann von mehreren Bearbeitern, aber immer nur einer zur Zeit, bearbeitet werden. Der Meldungsinhalt, sowie die Kommentare sind Value Objekts, die in der Entität Meldung zusammengeführt werden. Dazu kommen die Werte aus Kategorie und Status. Ein durch den Bearbeiter erstellter Kommentar löst eine Benachrichtigung an den der Meldung zugeordneten Bürger aus.
+**Beziehungen:** Ein Bürger kann mehrere Meldungen einreichen. Eine Meldung kann von mehreren Bearbeitern, aber immer nur einer zur Zeit, bearbeitet werden. Der Meldungsinhalt, sowie die Kommentare sind Value Objekts, die in der Entität Meldung zusammengeführt werden. Dazu kommen die Werte aus Kategorie und Status. Jede Meldung betrifft genau eine Stadt, und jeder Bearbeiter arbeitet für genau eine Stadt. Das Einreichen, ein Statuswechsel und ein neuer Kommentar lösen jeweils eine Benachrichtigung an den Bürger aus, der die Meldung erstellt hat.
 
 ---
 
 ## Bounded Contexts
 
-In unserem Fall haben wir drei Bounded Contextes identifiziert und definiert.
+Im Event Storming haben wir drei Bounded Contexts identifiziert. Während der Umsetzung kam die Stadtverwaltung als vierter hinzu, weil Meldungen und Bearbeiter einer Stadt zugeordnet werden.
 
 | Bounded Context | Verantwortung | Wichtige Events |
 | :--- | :--- | :--- |
-| **Core**<br>Meldungsverwaltung | Die Geschäftsprozesse rund um die Meldung. Erstellung, Statusänderung, Kommentierung | Statusänderung |
-| **Support**<br>Benachrichtungsverwaltung | Benachrichtigungssystem für die Bürger über Änderungen | Benachrichtigung |
-| **Generic**<br>Nutzerverwaltung | Registierung und Login - alles Rund um die Verwaltung der Nutzenden | Registration/Login |
+| **Core**<br>Meldungsverwaltung | Die Geschäftsprozesse rund um die Meldung. Erstellung, Statusänderung, Kommentierung, Auswertung | `MeldungEingereicht`, `MeldungStatusGeaendert`, `MeldungKommentiert` |
+| **Support**<br>Benachrichtigung | Benachrichtigungssystem für die Bürger über Änderungen | keine eigenen, reagiert auf die Events der Meldungsverwaltung |
+| **Generic**<br>Nutzerverwaltung | Registrierung und Login - alles rund um die Verwaltung der Nutzenden | im Event Storming Registrierung/Login, im Code nicht als Domain Events umgesetzt |
+| **Generic**<br>Stadtverwaltung | Stellt die Liste der Städte bereit, denen Meldungen und Bearbeiter zugeordnet sind | keine |
 
 Neben den Kontexten gibt es einen kleinen **Shared Kernel** (`shared`). Er enthält nur die gemeinsame, fachneutrale `Id`, die alle Kontexte nutzen dürfen. Er ist kein eigener Kontext und hat keine Events; die Domain Events gehören der Meldungsverwaltung.
 
@@ -545,43 +762,68 @@ Aus den vorangegangenen Informationen haben wir nachfolgende Entitäten und Aggr
 classDiagram
   class Meldung {
     <<AggregateRoot>>
-    -MeldungId: UUID
-    +erstelleMeldung(melderId: UUID, kategorie: Kategorie, inhalt: MeldungInhalt): Meldung
-    +updateStatus(neuerStatus: Status): void
-    +kommentieren(erstellerId: UUID, inhalt: Kommentar): void
+    -id: Id
+    -melderId: UUID
+    -stadtId: UUID
+    -bearbeiterId: UUID
+    +erstelleMeldung(melderId: UUID, stadtId: UUID, kategorie: Kategorie, betreff: String, text: String): Meldung
     +bearbeiterZuweisen(bearbeiterId: UUID): void
+    +hebeBearbeiterZuordnungAuf(): void
+    +kommentieren(erstellerId: UUID, betreff: String, text: String): void
+    +erledigen(): void
+    +ablehnen(): void
+    +istOffen(): boolean
   }
 
   class MeldungInhalt {
     <<ValueObject>>
-    -titel: string
-    -inhalt: string
-    -erstellZeitpunkt: datetime
+    -betreff: String
+    -text: String
+    -erstellZeitpunkt: LocalDateTime
   }
 
   class Bürger {
     <<AggregateRoot>>
-    -bürgerId: UUID
-    -email: string
-    -vorname: string
-    -nachname: string
+    -id: Id
+    -email: Email
+    -vorname: Vorname
+    -nachname: Nachname
   }
 
   class Bearbeiter {
     <<AggregateRoot>>
-    -bearbeiterId: UUID
-    -email: string
-    -abteilung: string
-    -vorname: string
-    -nachname: string
+    -id: Id
+    -email: Email
+    -abteilung: Abteilung
+    -vorname: Vorname
+    -nachname: Nachname
+    -stadtId: UUID
+  }
+
+  class Stadt {
+    <<AggregateRoot>>
+    -id: Id
+    -name: String
+  }
+
+  class Benachrichtigung {
+    <<AggregateRoot>>
+    -id: Id
+    -empfaengerId: UUID
+    -meldungId: UUID
+    -art: BenachrichtigungsArt
+    -nachricht: Nachricht
+    -erstelltAm: LocalDateTime
+    -gelesen: boolean
+    +markiereAlsGelesen(): void
   }
 
   class Kommentar {
     <<ValueObject>>
-    -titel: string
-    -inhalt: string
-    -erstellZeitpunkt: datetime
-    -erstellerId: BearbeiterId
+    -betreff: String
+    -text: String
+    -erstellZeitpunkt: LocalDateTime
+    -erstellerId: UUID
   }
 
   class Kategorie {
@@ -601,29 +843,47 @@ classDiagram
     ABGELEHNT
   }
 
-  class MeldungStatusWechsel {
+  class MeldungEingereicht {
     <<DomainEvent>>
-    -erstellZeitpunkt: datetime
   }
 
-  Meldung "1" *-- "1" MeldungInhalt : meldungsInhalt
-  Meldung "1" *-- "0..*" Kommentar : kommentarList
+  class MeldungStatusGeaendert {
+    <<DomainEvent>>
+    -alterStatus: String
+    -neuerStatus: String
+  }
+
+  class MeldungKommentiert {
+    <<DomainEvent>>
+    -kommentarBetreff: String
+    -bearbeiterId: UUID
+  }
+
+  Meldung "1" *-- "1" MeldungInhalt : inhalt
+  Meldung "1" *-- "0..*" Kommentar : kommentare
 
   Bürger "1" --> "0..*" Meldung : erstellt
-  Bearbeiter "1" --> "0..*" Meldung : bearbeitet
+  Bearbeiter "0..1" --> "0..*" Meldung : bearbeitet
+  Stadt "1" --> "0..*" Meldung : stadtId
+  Stadt "1" --> "0..*" Bearbeiter : stadtId
 
   Meldung "1" --> "1" Kategorie : kategorie
   Meldung "1" --> "1" Status : status
 
-  Meldung "1" --> "1" MeldungStatusWechsel : meldung
-  Status "1" --> "1" MeldungStatusWechsel : status
-  Kommentar ..> MeldungStatusWechsel : erzeugt
+  Meldung ..> MeldungEingereicht : erzeugt
+  Meldung ..> MeldungStatusGeaendert : erzeugt
+  Meldung ..> MeldungKommentiert : erzeugt
+  MeldungEingereicht ..> Benachrichtigung : führt zu
+  MeldungStatusGeaendert ..> Benachrichtigung : führt zu
+  MeldungKommentiert ..> Benachrichtigung : führt zu
 ```
 _Abb. 4 : Darstellung der Entitäten und Aggregate Root_ 
 
-**Aggregate:** Neben `Meldung` sind auch `Bürger` und `Bearbeiter` eigene Aggregate (jeweils Aggregate Root mit eigenen Value Objects wie Name und E-Mail), da sie unabhängig von einer Meldung angelegt, geändert und über ein eigenes Repository geladen werden. Sie gehören zum Bounded Context *Nutzerverwaltung*. Die Meldung verweist auf sie nur über deren Id als UUID-Wert (`melderId`, `bearbeiterId`) und nicht über Objektreferenzen. In der Meldungsverwaltung ist ein Bearbeiter fachlich „der Zuständige für eine Meldung“, in der Nutzerverwaltung das Benutzerkonto mit Name, E-Mail und Abteilung.
+Alle drei Events enthalten außerdem `meldungId`, `melderId`, `betreff` und `zeitpunkt`, `MeldungEingereicht` zusätzlich die `kategorie`.
 
-**Statusregeln:** Als einfacher Workflow gilt `EINGEREICHT -> IN_BEARBEITUNG -> KOMMENTIERT -> ERLEDIGT` oder `ABGELEHNT`. Ein erneuter Statuswechsel aus `ERLEDIGT` oder `ABGELEHNT` ist in diesem Entwurf nicht vorgesehen. Eine Prüfung der Berechtigung (z. B. ob der angemeldete Bearbeiter zuständig ist) ist noch nicht umgesetzt.
+**Aggregate:** Neben `Meldung` sind auch `Bürger` und `Bearbeiter` eigene Aggregate (jeweils Aggregate Root mit eigenen Value Objects wie Name und E-Mail), da sie unabhängig von einer Meldung angelegt, geändert und über ein eigenes Repository geladen werden. Sie gehören zum Bounded Context *Nutzerverwaltung*. `Stadt` (Stadtverwaltung) und `Benachrichtigung` (Benachrichtigung) sind ebenfalls eigene Aggregate. Die Meldung verweist auf andere Aggregate nur über deren Id als UUID-Wert (`melderId`, `bearbeiterId`, `stadtId`) und nicht über Objektreferenzen. In der Meldungsverwaltung ist ein Bearbeiter fachlich „der Zuständige für eine Meldung“, in der Nutzerverwaltung das Benutzerkonto mit Name, E-Mail und Abteilung.
+
+**Statusregeln:** Als einfacher Workflow gilt `EINGEREICHT -> IN_BEARBEITUNG -> KOMMENTIERT -> ERLEDIGT` oder `ABGELEHNT`. Gibt der Bearbeiter die Meldung vor dem ersten Kommentar wieder frei, geht sie von `IN_BEARBEITUNG` zurück auf `EINGEREICHT`. Nach dem ersten Kommentar bleibt sie auch beim Freigeben `KOMMENTIERT` und kann beliebig oft weiter kommentiert werden. Ein erneuter Statuswechsel aus `ERLEDIGT` oder `ABGELEHNT` ist nicht vorgesehen. Die Regeln stehen an einer Stelle im Code: `Status#kannWechselnNach`. Eine Prüfung der Berechtigung (z. B. ob der angemeldete Bearbeiter zuständig ist) ist noch nicht umgesetzt.
 
 ---
 
@@ -633,17 +893,24 @@ _Abb. 4 : Darstellung der Entitäten und Aggregate Root_
 
 | Service | Art | Aufgabe | Methoden |
 | :--- | :--- | :--- | :--- |
-| **BuergerService** | Anwendungsservice | Registriert Bürger und prüft die Eindeutigkeit der E-Mail-Adresse. | `registrieren(name, email): BuergerId` |
-| **MeldungService** | Anwendungsservice | Erstellt Meldungen und steuert die Zuordnung eines Bearbeiters. | `einreichen(): MeldungsId`<br>`inBearbeitung(): BearbeiterId` |
-| **BenachrichtigungPolicy** | Domain Event Handler | Reagiert auf Status- und Kommentarereignisse und veranlasst eine Nachricht an den meldenden Bürger. | `beiStatusGeaendert(event)`<br>`beiKommentarHinzugefuegt(event)` |
+| **BuergerService** | Anwendungsservice | Registriert und ändert Bürger und prüft die Eindeutigkeit der E-Mail-Adresse. | `legeBuergerAn(command)`<br>`aendereBuerger(command)` |
+| **BearbeiterService** | Anwendungsservice | Legt Bearbeiter an, ändert sie und prüft die Eindeutigkeit der E-Mail-Adresse. | `legeBearbeiterAn(command)`<br>`aendereBearbeiter(command)` |
+| **NutzerLoginService** | Anwendungsservice | Findet zu einer E-Mail-Adresse den Nutzer mit Rolle und ggf. Stadt. | `findeNutzerMitEmail(email)` |
+| **MeldungService** | Anwendungsservice | Steuert den Lebenszyklus einer Meldung und veröffentlicht nach dem Speichern die Domain Events. | `reicheMeldungEin(command)`<br>`weiseBearbeiterZu(command)`<br>`hebeBearbeiterZuordnungAuf(meldungId)`<br>`fuegeKommentarHinzu(command)`<br>`aendereStatus(command)`<br>`erstelleStatistik(...)` |
+| **MeldungsAuswertung** | Domain Service | Wertet Meldungen aus (siehe [Übung 7](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)). | `anzahlProStadtUndStatus(...)`<br>`gesamtAnzahl(...)`<br>`haeufigsteKategorie(...)` |
+| **StadtService** | Anwendungsservice | Liefert die verfügbaren Städte. | `alleStaedte()` |
+| **BenachrichtigungService** | Anwendungsservice | Liefert die Benachrichtigungen eines Bürgers und markiert sie als gelesen. | `benachrichtigungenFuer(empfaengerId)`<br>`anzahlUngelesen(empfaengerId)`<br>`markiereAlsGelesen(id)` |
+| **BenachrichtigungPolicy** | Domain Event Handler | Reagiert auf die Domain Events der Meldungsverwaltung und legt eine Benachrichtigung für den meldenden Bürger an. | `beiMeldungEingereicht(event)`<br>`beiStatusGeaendert(event)`<br>`beiKommentarHinzugefuegt(event)` |
 
 ### Repositories
 
 | Repository | Verantwortlichkeit | Beispielmethoden |
 |---|---|---|
-| `MeldungRepository` | Lädt und speichert das vollständige Meldungsaggregat einschließlich Inhalt und Kommentaren. | `save(Meldung)`<br>`findById(MeldungId): Optional<Meldung>`<br>`findByMelderId(BuergerId): List<Meldung>` | 
-| `BuergerRepository` | Lädt und speichert Bürger. | `save(Buerger)`<br>`findById(BuergerId): Optional<Buerger>`<br>`existsByEmail(EMail): boolean`|
-| `BearbeiterRepository` | Lädt und speichert Bearbeiter. | `save(Bearbeiter)`<br>`findById(BearbeiterId): Optional<Bearbeiter>`<br>`existsByEmail(EMail): boolean`|
+| `MeldungRepository` | Lädt und speichert das vollständige Meldungsaggregat einschließlich Inhalt und Kommentaren. | `save(Meldung)`<br>`findById(Id): Optional<Meldung>`<br>`findByMelderId(UUID): List<Meldung>`<br>`findByStadtId(UUID): List<Meldung>` |
+| `BuergerRepository` | Lädt und speichert Bürger. | `save(Buerger)`<br>`findById(Id): Optional<Buerger>`<br>`findByEmail(Email): Optional<Buerger>`<br>`existsByEmail(Email): boolean` |
+| `BearbeiterRepository` | Lädt und speichert Bearbeiter. | `save(Bearbeiter)`<br>`findById(Id): Optional<Bearbeiter>`<br>`findByEmail(Email): Optional<Bearbeiter>`<br>`existsByEmail(Email): boolean` |
+| `StadtRepository` | Lädt und speichert Städte. | `save(Stadt)`<br>`findAll(): List<Stadt>` |
+| `BenachrichtigungRepository` | Lädt und speichert Benachrichtigungen. | `save(Benachrichtigung)`<br>`findById(Id): Optional<Benachrichtigung>`<br>`findByEmpfaengerId(UUID): List<Benachrichtigung>` |
 
 
 ---
@@ -669,7 +936,7 @@ Die Pakete sind zuerst nach **Bounded Context** und darin nach **Schichten** geg
 ```text
 api/src/main/java/de/vfh/mim/cityfeedback_api/
 ├── CityfeedbackApiApplication.java
-├── config/                          Querschnitt (z. B. OpenAPI/Swagger)
+├── config/                          Querschnitt: OpenAPI/Swagger, Startmeldung mit den Adressen
 ├── shared/                          Domänenübergreifende Bausteine: Id
 │
 ├── stadtverwaltung/                 Bounded Context (Generic)
@@ -681,27 +948,39 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 ├── nutzerverwaltung/                Bounded Context (Generic)
 │   ├── domain/                      frameworkfrei
 │   │   ├── model/
+│   │   │   ├── buerger/             Aggregat Bürger: Buerger
 │   │   │   ├── bearbeiter/          Aggregat Bearbeiter: Bearbeiter, Abteilung
 │   │   │   └── shared/              Value Objects der Nutzerverwaltung: Vorname, Nachname, Email
-│   │   └── repository/              BearbeiterRepository (Interface)
+│   │   └── repository/              BuergerRepository, BearbeiterRepository (Interfaces)
 │   ├── application/                 Anwendungsfälle
-│   │   ├── command/                 LegeBearbeiterAnCommand, AendereBearbeiterCommand
-│   │   ├── exception/               BearbeiterNichtGefundenException, EmailBereitsVergebenException
-│   │   └── service/                 BearbeiterService (inkl. Prüfung: E-Mail nur einmal vergeben)
+│   │   ├── command/                 z. B. LegeBuergerAnCommand, AendereBearbeiterCommand
+│   │   ├── exception/               z. B. BuergerNichtGefundenException, EmailBereitsVergebenException
+│   │   ├── model/                   NutzerIdentitaet, NutzerRolle (Ergebnis des Logins)
+│   │   └── service/                 BuergerService, BearbeiterService, NutzerLoginService
 │   ├── infrastructure/              Technik
-│   │   ├── persistence/             JPA-Entity, Mapper, Spring-Data-Repository, Adapter
+│   │   ├── persistence/             JPA-Entities, Mapper, Spring-Data-Repositories, Adapter
 │   │   └── testdaten/               Testdaten (nur Profil "dev")
 │   └── interfaces/
-│       └── rest/                    BearbeiterController, ExceptionHandler, dto/ (Request/Response)
+│       └── rest/                    Buerger-, Bearbeiter- und LoginController, ExceptionHandler, dto/
 │
 ├── meldungsverwaltung/              Bounded Context (Core)
-│   └── domain/event/                Domain Events (veröffentlichte Sprache für andere Kontexte)
+│   ├── domain/
+│   │   ├── model/meldung/           Aggregat Meldung: Meldung, MeldungInhalt, Kommentar, Status, Kategorie,
+│   │   │                            MeldungsKriterium, MeldungsStatistik
+│   │   ├── event/                   Domain Events (veröffentlichte Sprache für andere Kontexte)
+│   │   ├── service/                 MeldungsAuswertung (Domain Service)
+│   │   └── repository/              MeldungRepository (Interface)
+│   ├── application/                 command/, exception/, service/ (MeldungService)
+│   ├── infrastructure/              JPA-Persistenz und Testdaten
+│   └── interfaces/rest/             MeldungController, ExceptionHandler, dto/
+│
 └── benachrichtigung/                Bounded Context (Supporting)
     ├── domain/                      Benachrichtigung, Nachricht, NachrichtenVorlagen, Repository
     ├── application/policy/          BenachrichtigungPolicy (reagiert auf Domain Events)
     ├── application/service/         BenachrichtigungService
     ├── infrastructure/logging/      BenachrichtigungLoggingAspect (AOP)
-    └── interfaces/rest/             BenachrichtigungController
+    ├── infrastructure/persistence/  JPA-Persistenz
+    └── interfaces/rest/             BenachrichtigungController, ExceptionHandler, dto/
 ```
 
 **Abhängigkeitsregeln** (geprüft durch `ArchitekturTest`):
@@ -772,7 +1051,7 @@ sequenceDiagram
 | Fehler in HTTP-Antworten übersetzen | alle Controller | `@RestControllerAdvice` je Kontext (aspektähnlich, aber Spring-MVC-Mechanismus) |
 | Eingabeprüfung | REST-DTOs | Bean Validation (`@Valid`) |
 | Performance-Monitoring | Ereignisverarbeitung | im Logging-Aspekt per `@Around` (Warnung ab 500 ms) |
-| Sicherheitsprüfungen | z. B. „nur Bearbeiter dürfen kommentieren“ | potenzieller Anwendungsfall, sobald es eine Anmeldung gibt |
+| Sicherheitsprüfungen | z. B. „nur Bearbeiter dürfen kommentieren“ | noch nicht umgesetzt und ein möglicher weiterer Aspekt: Es gibt zwar eine Anmeldung per E-Mail, die API prüft aber nicht, wer eine Anfrage stellt |
 
 **Wiederholende Funktionalitäten.** Ohne Aspekt stünde in jeder Methode der Policy und des Services dasselbe Muster: Aufruf loggen, Ergebnis loggen, Fehler abfangen und loggen, Zeit messen. Diese Wiederholung verdeckt die eigentliche Fachlogik und wird bei neuen Methoden leicht vergessen. Ähnlich wiederholt sich in den Exception-Handlern die Übersetzung von „nicht gefunden“ in 404; hier wäre ein gemeinsamer Handler ein nächster Schritt.
 
