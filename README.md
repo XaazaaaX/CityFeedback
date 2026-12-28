@@ -311,7 +311,7 @@ Bearbeitung der Kapitel:
 **Zentrale Prinzipien**
 - Ein gemeinsames Repository als „Single Source of Truth“
 - Kleine, häufige Commits statt großer Merges
-- Jeder Commit löst automatisch Build und Tests aus
+- Jeder Pull Request und jeder Push auf `dev` oder `main` löst automatisch Build und Tests aus
 - Ein roter Build hat höchste Priorität („Stop the line“)
 - Die Pipeline ist als Code im Repository versioniert
 
@@ -319,7 +319,7 @@ Bearbeitung der Kapitel:
 
 **Ergebnisse unserer Diskussion:**
  
-- **Schnelles Feedback:** Nach jedem Push wissen wir innerhalb weniger Minuten, ob der Code baut und die Tests grün sind.
+- **Schnelles Feedback:** Nach jedem Push auf `dev` oder in einen offenen Pull Request wissen wir innerhalb weniger Minuten, ob der Code baut und die Tests grün sind.
 - **Gleichbleibende Qualität:** Linting und Tests laufen für alle gleich, unabhängig davon, wer committet oder welche lokale Umgebung jemand hat („works on my machine“ entfällt).
 - **Geschützter Haupt-Branch:** Auf `main` kommt nur Code, der alle Prüfungen bestanden hat.
 - **Weniger manuelle Arbeit:** Versionierung, Release Notes und Docker-Images entstehen automatisch.
@@ -331,7 +331,7 @@ Bearbeitung der Kapitel:
 Wir haben uns aus folgenden Gründen für **GitHub Actions** entschieden:
 - Unser Code liegt bereits auf GitHub: Pipeline, Pull Requests, Branch Protection, Releases und Container-Registry (GHCR) befinden sich an einem Ort.
 - Kein eigener Server notwendig (anders als bei Jenkins).
-- Der Marketplace bietet fertige Actions für Java, Node, Docker und semantic-release und müssen somit wenig selbst schreiben.
+- Der Marketplace bietet fertige Actions für Java, Node, Docker und semantic-release, wir müssen somit wenig selbst schreiben.
 - Die Ergebnisse der Pipeline erscheinen direkt im Pull Request und können als Pflicht-Checks für den Merge eingestellt werden.
 
 ## Repositorystruktur
@@ -488,16 +488,17 @@ Bei Continuous Deployment wird jede Änderung, die alle Prüfungen der Pipeline 
 - **PaaS (Platform as a Service):** Ein Anbieter übernimmt Server, Betrieb und Skalierung, wir stellen nur die Docker-Images bereit. Sehr schnell eingerichtet und wenig Wartungsaufwand, dafür weniger Kontrolle, mit der Nutzung steigende Kosten und Abhängigkeit vom Anbieter.
 - **Kubernetes-Cluster mit Helm Charts (auf eigenen VPS oder als Managed Kubernetes):** Skalierbar und ausfallsicher, aber deutlich komplexer und für ein kleines Projekt eher überdimensioniert.
 
-Für den Anfang würde sich ein VPS, da er sich mit wenig Aufwand an die bestehende Pipeline anbinden lässt.
+Für den Anfang würde sich ein VPS anbieten, da er sich mit wenig Aufwand an die bestehende Pipeline anbinden lässt.
 
 ## Bonus: Erweiterungen der Pipeline
 
-Wir erweitern den geforderten Rahmen um Linting, Commitlinting, SBOMs, Semantic Release und die Bereitstellung unserer Anwendung als Docker-Image.
+Wir erweitern den geforderten Rahmen um Linting, Commitlinting, Code Coverage, SBOMs, Semantic Release und die Bereitstellung unserer Anwendung als Docker-Image.
 
 | Erweiterung | Werkzeug | Nutzen |
 |---|---|---|
 | Linting | Checkstyle | Einheitlicher Code-Stil, frühe Fehlererkennung |
 | Commitlinting | commitlint | Einheitliche Commit-Messages nach Conventional Commits |
+| Code Coverage | JaCoCo (API), Vitest (UI) | Zeigt, welche Teile des Codes durch Tests abgedeckt sind; die Berichte liegen als Artefakte am Pipeline-Lauf |
 | SBOM (Software Bill of Materials) | CycloneDX (Maven-Plugin, `npm sbom`) | Stückliste aller Abhängigkeiten von API und UI, Grundlage für die Prüfung auf bekannte Schwachstellen |
 | Semantic Release | semantic-release | Automatische Versionierung, Git-Tags und Release Notes |
 | Docker-Image | Docker Buildx, GHCR | Versionierte Images als Grundlage für das Deployment |
