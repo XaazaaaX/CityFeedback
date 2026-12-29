@@ -32,6 +32,13 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Entitäten und Aggregates definieren (Detail pro Context)](#entitäten-und-aggregates-definieren-detail-pro-context)
   - [Domain Services und Repositories](#domain-services-und-repositories)
   - [Implementierungsstrategie](#implementierungsstrategie)
+- [Übung 4: TDD und LLM-gestütztes Entwickeln](#übung-4-tdd-und-llm-gestütztes-entwickeln)
+  - [Aufgabe 1: Review der Implementierungsstrategie](#aufgabe-1-review-der-implementierungsstrategie)
+  - [Aufgabe 2: Testfälle mit LLM generieren (TDD, Schritt 1)](#aufgabe-2-testfälle-mit-llm-generieren-tdd-schritt-1)
+  - [Aufgabe 3: Implementierung mit LLM als Pair-Programmer (TDD, Schritt 2)](#aufgabe-3-implementierung-mit-llm-als-pair-programmer-tdd-schritt-2)
+  - [Aufgabe 4: Tests erweitern und Refactoring (TDD, Schritt 3)](#aufgabe-4-tests-erweitern-und-refactoring-tdd-schritt-3)
+  - [Aufgabe 5: Modularität und Testbarkeit in der CI/CD-Pipeline](#aufgabe-5-modularität-und-testbarkeit-in-der-cicd-pipeline)
+  - [Aufgabe 6: Reflexion zu TDD, DDD und LLMs](#aufgabe-6-reflexion-zu-tdd-ddd-und-llms)
 - [Übung 6: Domain Events, Benachrichtigungen und AOP](#übung-6-domain-events-benachrichtigungen-und-aop)
   - [Domain Events und Benachrichtigungen](#domain-events-und-benachrichtigungen)
   - [AOP-Analyse](#aop-analyse)
@@ -54,7 +61,7 @@ CityFeedback ist eine Webanwendung, über die Bürger:innen ihrer Stadt Anliegen
 | **Bürger** | registrieren, anmelden, Meldung einreichen (Stadt, Kategorie, Betreff, Text), eigene Meldungen mit Status und Kommentaren ansehen, Benachrichtigungen lesen |
 | **Bearbeiter** | anmelden, Meldungen der eigenen Stadt ansehen, übernehmen und wieder freigeben, kommentieren, als erledigt oder abgelehnt abschließen, Statistik der eigenen Stadt ansehen |
 
-**Bekannte Einschränkungen:** Die Anmeldung prüft nur die E-Mail-Adresse, es gibt weder Passwörter noch eine Rechteprüfung in der API. Die Daten liegen in einer H2-Datenbank im Arbeitsspeicher und gehen beim Neustart der API verloren.
+**Bekannte Einschränkungen:** Die Anmeldung prüft nur die E-Mail-Adresse, es gibt weder Passwörter noch eine Rechteprüfung in der API. Die Daten liegen in einer H2-Datenbank im Arbeitsspeicher und gehen beim Neustart der API verloren. Eine zugewiesene Meldung kann ein anderer Bearbeiter erst übernehmen, wenn sie freigegeben wurde.
 
 ## Aufbau und Technik
 
@@ -1001,8 +1008,8 @@ public class Meldung {
     // ...
 
     public void kommentieren(UUID erstellerId, String betreff, String text) {
-        wechsleStatus(Status.KOMMENTIERT);
         Kommentar kommentar = Kommentar.of(erstellerId, betreff, text);
+        wechsleStatus(Status.KOMMENTIERT);
         this.kommentare.add(kommentar);
         domainEvents.add(new MeldungKommentiert(id.value(), melderId, inhalt.betreff(),
                 kommentar.betreff(), erstellerId, kommentar.erstellZeitpunkt()));
@@ -1115,6 +1122,107 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 **Profile:** Ohne Angabe startet die Anwendung im Profil `dev` (H2 mit Testdaten, H2-Konsole). Tests laufen im Profil `test` mit einer eigenen, leeren Datenbank.
 
 
+# Übung 4: TDD und LLM-gestütztes Entwickeln
+
+Die verwendeten Prompts, die Antworten des LLM und unsere Rückmeldungen zu den Aufgaben 1 und 2 stehen in [doc/uebung_4_ks_prompt.md](doc/uebung_4_ks_prompt.md).
+
+## Aufgabe 1: Review der Implementierungsstrategie
+
+Zuerst haben wir selbst überlegt, wie wir die Umsetzung angehen, und dabei Erfahrungen aus früheren Projekten genutzt. Danach haben wir uns zu dieser Strategie Feedback von LLMs geben lassen (Claude, ChatGPT und Gemini). Bei der Überarbeitung haben wir uns an Best Practices und an der Vorlage aus dem Modul orientiert.
+
+Ein Beispiel für dieses Feedback ist der dokumentierte Review der Strategie und der Bounded Contexts aus Übung 3. Das LLM fand vor allem uneinheitliche Statuswerte, Meldungen mit vollständigen Bürger- und Bearbeiter-Objekten statt Ids, vermischte Commands und Events sowie ein Transaktionsrisiko: „nach dem Speichern“ heißt nicht „nach dem Commit“.
+
+| Vorschlag des LLM | Ergebnis | Heutiger Stand im Code |
+| :--- | :--- | :--- |
+| Einheitliches Statusmodell mit festen Übergängen | übernommen | `Status#kannWechselnNach` legt alle erlaubten Übergänge fest. |
+| Kommentare unabhängig vom Status behandeln | nicht übernommen | `KOMMENTIERT` ist ein eigener Status und Voraussetzung für das Abschließen. |
+| Kontexte als Pakete, Verweise nur über Ids | übernommen | Ein Paket je Bounded Context, geprüft vom `ArchitekturTest`. |
+| Commands und Events trennen, Events mit genug Daten | übernommen, Namen angepasst | z. B. `ReicheMeldungEinCommand` und `MeldungEingereicht` |
+| Vertikal entwickeln, zuerst Einreichen und Anzeigen | teilweise | Wir haben je Entität alle Schichten gebaut, die Arbeit aber im Team aufgeteilt und parallel entwickelt, statt mit dem Einreichen zu beginnen. |
+| Benachrichtigung erst nach dem Commit | übernommen | `BenachrichtigungPolicy` mit `@TransactionalEventListener` |
+| Versandadapter für Benachrichtigungen | nicht übernommen | Benachrichtigungen werden gespeichert und in der Anwendung angezeigt, nicht verschickt. |
+
+**Begründung der Abweichungen:** Den Status `KOMMENTIERT` haben wir behalten, weil eine Meldung erst abgeschlossen werden soll, wenn der Bürger mindestens eine Rückmeldung bekommen hat. Der vorgeschlagenen Reihenfolge sind wir nicht streng gefolgt, weil wir die Aufgaben im Team aufgeteilt und parallel gearbeitet haben. Benachrichtigungen zeigen wir in der Angular-Anwendung an; einen Versand per E-Mail haben wir aus Zeitgründen weggelassen.
+
+**Bearbeiterzuordnung:** Auf Rückfrage des LLM hatten wir festgelegt, dass eine Meldung immer nur einem Bearbeiter zugeordnet ist, und eine Übernahme durch andere offengelassen. Umgesetzt ist sie nicht: Ein anderer Bearbeiter kann eine zugewiesene Meldung nicht direkt übernehmen. Der zugewiesene Bearbeiter muss sie zuerst freigeben, danach kann sie sich jemand anderes zuweisen.
+
+**Domain Events:** Umgesetzt haben wir drei Events. Alle enthalten die Ids von Meldung und Melder, den Betreff und den Zeitpunkt.
+
+| Domain Event | Bedeutung | Zusätzliche Daten |
+| :--- | :--- | :--- |
+| `MeldungEingereicht` | Ein Bürger hat eine Meldung eingereicht. | Kategorie |
+| `MeldungStatusGeaendert` | Eine Meldung wurde übernommen, erledigt oder abgelehnt. | alter und neuer Status |
+| `MeldungKommentiert` | Ein Bearbeiter hat die Meldung kommentiert. | Betreff des Kommentars, Id des Bearbeiters |
+
+Wie daraus Benachrichtigungen entstehen, steht in [Übung 6](#domain-events-und-benachrichtigungen).
+
+**Angepasste Strategie** (Änderungen gegenüber der [Strategie aus Übung 3](#implementierungsstrategie)):
+
+1. Statuswerte und Übergänge an genau einer Stelle festlegen und testen.
+2. Je Entität durch alle Schichten entwickeln, von innen nach außen, statt zuerst die Domain aller Kontexte zu bauen. So lässt sich die Arbeit im Team aufteilen.
+3. Bounded Contexts als Pakete einer Anwendung trennen und die Grenzen automatisch testen.
+4. Events erst nach dem Commit verarbeiten, nicht schon nach dem Speichern. Ein Message Broker oder automatische Wiederholungen sind nicht nötig.
+
+## Aufgabe 2: Testfälle mit LLM generieren (TDD, Schritt 1)
+
+Für die zentralen Entitäten `Buerger`, `Bearbeiter` und `Meldung` haben wir dem LLM die Fachlogik beschrieben, uns Testfälle und reguläre Ausdrücke vorschlagen lassen, sie kritisch geprüft und daraus unsere JUnit-Tests geschrieben. Abgedeckt sind jeweils gültige Abläufe, Grenzfälle und fehlerhafte Eingaben: bei Personen vor allem Namen, E-Mail-Adressen und Identität, bei Meldungen der Weg vom Einreichen bis zum Abschluss, mehrfaches Kommentieren und verbotene Statuswechsel. Gut waren besonders die Grenz- und Negativfälle, an die man selbst nicht sofort denkt, zum Beispiel Eingaben nur aus Leerzeichen oder unvollständige E-Mail-Adressen. Weniger brauchbar waren Tests, die auf angenommenen Regeln beruhten, etwa einer Höchstlänge von 50 Zeichen für Namen; unnötig doppelte Prüfungen haben wir beim Überarbeiten entfernt. Ergänzt haben wir Tests zur Identität, weil in den Vorschlägen fehlte, dass jedes neue Objekt eine eigene Id bekommt. Den regulären Ausdruck für E-Mail-Adressen haben wir in das Value Object `Email` übernommen und später verschärft, weil er falsch gesetzte Punkte und Bindestriche wie in `max@stadt..de` noch zuließ. Auf einen Ausdruck für Namen haben wir verzichtet, weil unsere Fassung in den Tests gültige Doppelnamen ablehnte und eine zu strenge Regel echte Personen ausschließen würde; geprüft wird nur noch, dass Namen nicht leer sind.
+
+| Testklasse | Geprüft wird |
+| :--- | :--- |
+| `BuergerTest` | gültige, fehlende und ungültige Werte, Namens- und E-Mail-Änderung, Identität |
+| `BearbeiterTest` | zusätzlich leere Namen und Abteilungen sowie ungültige E-Mail-Adressen als parametrisierte Tests, Namen mit Sonderzeichen wie `O'Connor` |
+| `EmailTest` | gültige Sonderfälle, falsch gesetzte Punkte und Bindestriche |
+| `MeldungTest` | Pflichtfelder, erlaubte und verbotene Statuswechsel, Zuweisung, Kommentare |
+
+## Aufgabe 3: Implementierung mit LLM als Pair-Programmer (TDD, Schritt 2)
+
+Das LLM haben wir bei der gesamten Implementierung als Pair-Programmer eingesetzt: Wir haben Fachregeln und Architektur vorgegeben, das LLM hat Code vorgeschlagen, und wir haben ihn geprüft und angepasst. Umgesetzt haben wir so das Backend mit Entitäten, Value Objects, Repositories, Application Services und eigenen Exceptions wie `MeldungNichtGefundenException`. Dabei haben wir zuerst die Tests geschrieben und danach implementiert.
+
+Besonders hilfreich war das LLM bei den Domain Events und Benachrichtigungen. Der Vorschlag mit `@TransactionalEventListener` löst genau das Problem aus dem Review: Benachrichtigungen entstehen erst nach dem Commit.
+
+Korrigieren mussten wir an mehreren Stellen. Bei einer späteren Prüfung der Tests mit dem LLM fiel auf, dass der vorgeschlagene Ausdruck für E-Mail-Adressen auch `max@stadt..de` zuließ. Dabei zeigte sich auch, dass `kommentieren` den Status wechselte, bevor der Kommentar geprüft war; bei einem leeren Kommentar blieb das Objekt halb geändert zurück, deshalb haben wir die Reihenfolge getauscht. Die Klasse `Id` lag in jedem Bounded Context als eigene Kopie vor, bis wir sie im Shared Kernel zusammengeführt haben.
+
+Bei den Java-Techniken waren Records, `sealed interface` und `switch`-Ausdrücke gut umgesetzt, weil sie den Code kurz halten und der Compiler fehlende Fälle meldet. Weniger gut war der Umgang mit fehlenden Werten: Beim Zuweisen eines Bearbeiters stand zunächst eine Hilfsvariable, die `null` sein konnte, und wir haben sie später durch `Optional` ersetzt.
+
+| Java-Technik | Einsatz im Projekt |
+| :--- | :--- |
+| Records | Value Objects wie `Email`, außerdem Commands, Events und DTOs; unveränderlich, die Prüfung steht im Konstruktor |
+| `sealed interface` | `MeldungEvent` erlaubt nur die drei bekannten Events |
+| `switch`-Ausdruck | Statusübergänge in `Status#kannWechselnNach`, der Compiler verlangt alle Fälle |
+| `Optional` | gesuchte, eventuell fehlende Datensätze und der zugewiesene Bearbeiter |
+| Streams und Lambdas | Filter und Auswertung der Meldungen, siehe [Übung 7](#übung-7-funktionale-programmierkonzepte-in-der-projektentwicklung) |
+
+## Aufgabe 4: Tests erweitern und Refactoring (TDD, Schritt 3)
+
+Nach der ersten Fassung haben wir das LLM regelmäßig nach Verbesserungen am Code gefragt und bei jedem Vorschlag selbst abgeschätzt, ob er zum Projekt passt oder zu aufwendig ist. Umgesetzt haben wir vor allem Änderungen, die doppelten Code entfernen oder Fachregeln an einer Stelle bündeln; die wichtigsten stehen in der Tabelle. Ergänzt haben wir unter anderem Tests für leere Kommentare, E-Mail-Sonderfälle und Namen wie `O'Connor`. Die vorhandenen Tests haben die Umbauten abgesichert: Ungültige Statuswechsel müssen zum Beispiel auch danach noch eine Exception auslösen.
+
+Nicht umgesetzt haben wir Vorschläge, die für die Größe des Projekts übertrieben waren oder nicht zur Architektur und zu den bereits eingesetzten Techniken passten. Ein Beispiel ist der Vorschlag, Kommentare vom Status zu trennen: Er hätte unsere Regel aufgehoben, dass eine Meldung erst nach einer Rückmeldung an den Bürger abgeschlossen werden kann.
+
+| Refactoring | Verbesserung |
+| :--- | :--- |
+| Mehrfach vorhandene Klasse `Id` in den Shared Kernel `shared` verschoben | kein doppelter Code |
+| Regel „Meldung ist offen“ als `Status#istAbgeschlossen` und `Meldung#istOffen` in die Domain gelegt | Regel steht nur an einer Stelle |
+| Zuweisung eines Bearbeiters mit `Optional` statt `null`-Prüfungen | fehlender Bearbeiter ist im Typ sichtbar; dazu acht neue Tests in `MeldungTest` |
+
+## Aufgabe 5: Modularität und Testbarkeit in der CI/CD-Pipeline
+
+Das Backend ist nach Bounded Contexts und darin nach den Schichten `domain`, `application`, `infrastructure` und `interfaces` aufgeteilt. Die Kontexte verweisen nur über Ids aufeinander, die Benachrichtigung kennt aus der Meldungsverwaltung allein die Domain Events. Der `ArchitekturTest` lässt den Testlauf fehlschlagen, wenn jemand diese Regeln verletzt.
+
+Die Aufteilung macht den Code gut testbar: Die Domain kommt ohne Spring und Datenbank aus, ihre Regeln prüfen wir mit einfachen Unit-Tests. Dazu kommen Tests der Repositories mit einer H2-Datenbank, Tests der REST-Schnittstelle und ein Integrationstest vom Event bis zur Benachrichtigung.
+
+Die Pipeline prüft Commit-Messages und Code-Stil und führt danach alle Tests aus, bei Pull Requests und Pushes auf `main` und `dev`, sofern nicht nur Dokumentation geändert wurde. Schlägt ein Test fehl, starten die folgenden Stufen nicht, es entsteht also auch kein Release. Welche Elemente sie enthält, haben wir selbst festgelegt. Das LLM hat uns vor allem die Konfigurationsarbeit abgenommen und bei der Job Summary geholfen, die die Ergebnisse eines Laufs zusammenfasst. Das Ergebnis haben wir stark von Hand angepasst, vor allem die Reihenfolge der Stufen, weil uns die vorgeschlagene nicht gefallen hat. Den genauen Ablauf zeigt [Übung 2](#konzept-aufbau-der-pipeline).
+
+## Aufgabe 6: Reflexion zu TDD, DDD und LLMs
+
+**TDD:** Tests vor dem Code zu schreiben hat uns gezwungen, Fachregeln früh genau festzulegen, zum Beispiel welche Namen gültig sind. Wie in der Aufgabe verlangt, haben wir zuerst die Tests geschrieben und danach implementiert. Vor Lücken schützt das allein nicht: Ein Test für leere Kommentare fehlte zunächst, und so fiel der Fehler in `kommentieren` erst bei einer späteren Prüfung auf.
+
+**DDD:** Die Fachregeln stehen an einer Stelle in der Domain und lassen sich ohne Datenbank testen, und durch die getrennten Bounded Contexts konnten wir parallel arbeiten. Dafür ist der Aufwand für ein Projekt dieser Größe hoch, weil Daten zwischen Domain, Datenbank und REST-Schnittstelle mehrfach umgewandelt werden. Schwierig war auch die Grenze zwischen den Kontexten: Die Klasse `Id` gab es zunächst mehrfach, bevor wir sie in den Shared Kernel verschoben haben.
+
+**LLMs:** Mit LLMs haben wir weniger Zeit mit Schreibarbeit und mehr mit Entscheiden und Prüfen verbracht. Gut geeignet waren sie für wiederkehrenden Code, Konfiguration, Testfälle und Feedback zu eigenen Ideen. Weniger geeignet waren sie für Architekturentscheidungen, weil manche Vorschläge übertrieben waren oder nicht zu unserer Architektur passten. Ein Risiko ist, dass Vorschläge überzeugend klingen und trotzdem Lücken haben, wie der Ausdruck für E-Mail-Adressen, der ungültige Adressen zuließ. Deshalb haben wir Vorschläge nicht ungeprüft übernommen, sondern mit den Fachregeln verglichen und durch Tests abgesichert.
+
+**Fazit:** Beim nächsten Projekt würden wir Fehlerfälle noch gründlicher testen, gemeinsame Bausteine früher festlegen und LLMs wieder einsetzen, die Architektur aber weiter selbst bestimmen.
+
+
 # Übung 6: Domain Events, Benachrichtigungen und AOP
 
 ## Domain Events und Benachrichtigungen
@@ -1211,7 +1319,7 @@ for (Meldung m : repository.findAll()) {
 
 ### Überarbeitung
 
-Die Fachregel liegt jetzt im Domain-Modell (`Status#istAbgeschlossen`, `Meldung#istOffen`), der Service filtert deklarativ mit der Stream API und einer Method Reference (Commit `59f9beb`):
+Die Fachregel liegt jetzt im Domain-Modell (`Status#istAbgeschlossen`, `Meldung#istOffen`), der Service filtert deklarativ mit der Stream API und einer Method Reference:
 
 ```java
 // Status.java
