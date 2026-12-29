@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
+import { BACKEND_NICHT_ERREICHBAR, istBackendNichtErreichbar } from '../backend-fehler';
 import { NutzerService } from '../nutzer.service';
 import { SessionService } from '../session.service';
 
@@ -43,6 +44,8 @@ export class LoginComponent {
         this.isSubmitting = false;
         if (error.status === 404) {
           this.errorMessage = 'Die E-Mail-Adresse existiert nicht.';
+        } else if (istBackendNichtErreichbar(error)) {
+          this.errorMessage = BACKEND_NICHT_ERREICHBAR;
         } else {
           this.errorMessage = error.status === 400
             ? 'Bitte geben Sie eine gültige E-Mail-Adresse ein.'

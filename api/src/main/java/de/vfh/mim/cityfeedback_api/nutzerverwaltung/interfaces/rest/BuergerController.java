@@ -31,7 +31,7 @@ import java.util.UUID;
  * <p>
  * Nimmt HTTP-Anfragen entgegen, übersetzt sie in Commands für den
  * {@link BuergerService} und das Ergebnis in Antwort-DTOs.
- * Fehler werden im {@link BuergerExceptionHandler} in HTTP-Antworten übersetzt.
+ * Fehler werden im {@link NutzerverwaltungExceptionHandler} in HTTP-Antworten übersetzt.
  */
 @RestController
 @RequestMapping("/api/buerger")

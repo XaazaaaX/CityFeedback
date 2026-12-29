@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 /**
  * Logging-Aspekt für den Bounded Context <b>Benachrichtigung</b> (Aspect Oriented Programming).
  * <p>
- * Logging ist ein <i>Querschnittsbelang</i> (Cross-cutting Concern): Es wird überall gebraucht,
+ * Logging ist eine <i>übergreifende Aufgabe</i> (Cross-Cutting Concern): Es wird überall gebraucht,
  * gehört aber fachlich in keine Klasse. Statt Log-Ausgaben in Policy und Service zu verteilen,
  * beschreibt dieser Aspekt an einer Stelle, <i>wo</i> (Pointcuts) und <i>was</i> (Advices)
  * protokolliert wird. Policy und Service enthalten dadurch keine einzige Log-Zeile.

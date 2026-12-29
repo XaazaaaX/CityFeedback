@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Unit-Test des {@link BearbeiterController} samt {@link BearbeiterExceptionHandler}.
+ * Unit-Test des {@link BearbeiterController} samt {@link NutzerverwaltungExceptionHandler}.
  * <p>
  * Ohne Spring-Kontext und ohne Datenbank: Der {@link BearbeiterService} ist ein
  * Mockito-Mock. Geprüft wird nur, was der Controller selbst leistet: URLs,
@@ -81,7 +81,7 @@ class BearbeiterControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new BearbeiterController(service))
-                .setControllerAdvice(new BearbeiterExceptionHandler())
+                .setControllerAdvice(new NutzerverwaltungExceptionHandler())
                 .build();
     }
 
@@ -268,6 +268,22 @@ class BearbeiterControllerTest {
                     .andExpect(status().isBadRequest());
 
             verifyNoInteractions(service);
+        }
+
+        @Test
+        @DisplayName("201 bei Vor- und Nachnamen mit genau 100 Zeichen")
+        void namenMitMaximalerLaenge() throws Exception {
+            String name = "x".repeat(100);
+            when(service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                    name, name, "max@stadt.de", "Bauamt", STADT_ID)))
+                    .thenReturn(bearbeiter(MAX_ID, name, name, "max@stadt.de", "Bauamt"));
+
+            mvc.perform(post(URL)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(name, name, "max@stadt.de", "Bauamt")))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.nachname").value(name))
+                    .andExpect(jsonPath("$.vorname").value(name));
         }
 
         @Test

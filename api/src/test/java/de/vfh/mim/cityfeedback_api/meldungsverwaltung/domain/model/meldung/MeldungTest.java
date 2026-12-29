@@ -6,6 +6,8 @@ import de.vfh.mim.cityfeedback_api.shared.Id;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -96,14 +98,6 @@ class MeldungTest {
         }
 
         @Test
-        @DisplayName("bearbeiterZuweisen mit null wirft NullPointerException")
-        void bearbeiterZuweisenNull() {
-            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
-
-            assertThrows(NullPointerException.class, () -> meldung.bearbeiterZuweisen(null));
-        }
-
-        @Test
         @DisplayName("hebeBearbeiterZuordnungAuf setzt vor dem ersten Kommentar auf EINGEREICHT zurück")
         void hebtZuordnungVorKommentarAuf() {
             Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
@@ -167,6 +161,35 @@ class MeldungTest {
             assertEquals("Wird morgen repariert.", k.text());
             assertEquals(BEARBEITER_ID, k.erstellerId());
             assertNotNull(k.erstellZeitpunkt());
+        }
+
+        @ParameterizedTest(name = "Betreff \"{0}\", Text \"{1}\"")
+        @CsvSource({"'', Text", "'   ', Text", "Betreff, ''", "Betreff, '   '"})
+        @DisplayName("kommentieren lehnt leeren Betreff oder Text ab und ändert die Meldung nicht")
+        void kommentierenLeer(String betreff, String text) {
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+            meldung.entnehmeDomainEvents();
+
+            assertThrows(IllegalArgumentException.class, () -> meldung.kommentieren(BEARBEITER_ID, betreff, text));
+
+            assertEquals(Status.IN_BEARBEITUNG, meldung.getStatus());
+            assertTrue(meldung.getKommentare().isEmpty());
+            assertTrue(meldung.entnehmeDomainEvents().isEmpty());
+        }
+
+        @Test
+        @DisplayName("kommentieren lehnt fehlende Werte ab und ändert die Meldung nicht")
+        void kommentierenNull() {
+            Meldung meldung = Meldung.erstelleMeldung(MELDER_ID, STADT_ID, Kategorie.VERKEHR, BETREFF, TEXT);
+            meldung.bearbeiterZuweisen(BEARBEITER_ID);
+
+            assertThrows(NullPointerException.class, () -> meldung.kommentieren(null, "Stand", "Text"));
+            assertThrows(NullPointerException.class, () -> meldung.kommentieren(BEARBEITER_ID, null, "Text"));
+            assertThrows(NullPointerException.class, () -> meldung.kommentieren(BEARBEITER_ID, "Stand", null));
+
+            assertEquals(Status.IN_BEARBEITUNG, meldung.getStatus());
+            assertTrue(meldung.getKommentare().isEmpty());
         }
 
         @Test

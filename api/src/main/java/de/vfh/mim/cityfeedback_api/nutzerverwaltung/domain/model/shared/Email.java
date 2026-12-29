@@ -9,8 +9,13 @@ import java.util.regex.Pattern;
  */
 public record Email(String value) {
 
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    /**
+     * Punkte trennen nur nicht leere Teile (kein Punkt am Rand, keine zwei Punkte hintereinander),
+     * und kein Teil der Domain beginnt oder endet mit einem Bindestrich.
+     */
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "^[A-Za-z0-9_%+-]+(?:\\.[A-Za-z0-9_%+-]+)*"
+                    + "@(?:(?!-)[A-Za-z0-9-]+(?<!-)\\.)+[A-Za-z]{2,}$");
 
     public Email {
         Objects.requireNonNull(value, "E-Mail darf nicht null sein.");

@@ -55,7 +55,7 @@ class BuergerControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new BuergerController(service))
-                .setControllerAdvice(new BuergerExceptionHandler())
+                .setControllerAdvice(new NutzerverwaltungExceptionHandler())
                 .build();
     }
 
@@ -193,6 +193,35 @@ class BuergerControllerTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("", "Max", "max@example.com")))
                     .andExpect(status().isBadRequest());
+            verifyNoInteractions(service);
+        }
+
+        @Test
+        @DisplayName("akzeptiert Vor- und Nachnamen mit genau 100 Zeichen")
+        void akzeptiertNamenMitMaximalerLaenge() throws Exception {
+            String name = "a".repeat(100);
+            when(service.legeBuergerAn(new LegeBuergerAnCommand(name, name, "max@example.com")))
+                    .thenReturn(buerger(MAX_ID, name, name, "max@example.com"));
+
+            mvc.perform(post(URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json(name, name, "max@example.com")))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.nachname").value(name))
+                    .andExpect(jsonPath("$.vorname").value(name));
+        }
+
+        @Test
+        @DisplayName("lehnt Vor- oder Nachnamen mit mehr als 100 Zeichen ab")
+        void lehntZuLangeNamenAb() throws Exception {
+            String zuLang = "a".repeat(101);
+            for (String body : List.of(json(zuLang, "Max", "max@example.com"),
+                    json("Mustermann", zuLang, "max@example.com"))) {
+                mvc.perform(post(URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                        .andExpect(status().isBadRequest());
+            }
             verifyNoInteractions(service);
         }
     }

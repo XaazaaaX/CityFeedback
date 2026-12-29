@@ -122,6 +122,25 @@ class BenachrichtigungIntegrationTest {
     }
 
     @Test
+    @DisplayName("eine abgelehnte Meldung informiert den Melder über den Status abgelehnt")
+    void workflowAbgelehnt() {
+        UUID id = einreichen().getId().value();
+        meldungService.weiseBearbeiterZu(new WeiseBearbeiterZuCommand(id, BEARBEITER));
+        meldungService.fuegeKommentarHinzu(new FuegeKommentarHinzuCommand(id, BEARBEITER, "Nicht zuständig", "Privatgrundstück"));
+        meldungService.aendereStatus(new AendereMeldungStatusCommand(id, Status.ABGELEHNT));
+
+        List<Benachrichtigung> liste = benachrichtigungService.benachrichtigungenFuer(melder);
+        assertEquals(4, liste.size());
+        List<Benachrichtigung> ablehnungen = liste.stream()
+                .filter(b -> b.getNachricht().betreff().equals("Neuer Status: abgelehnt"))
+                .toList();
+        assertEquals(1, ablehnungen.size());
+        assertEquals(BenachrichtigungsArt.STATUS_GEAENDERT, ablehnungen.getFirst().getArt());
+        assertEquals(id, ablehnungen.getFirst().getMeldungId());
+        assertFalse(ablehnungen.getFirst().istGelesen());
+    }
+
+    @Test
     @DisplayName("ein fehlgeschlagener Statuswechsel erzeugt keine Benachrichtigung")
     void fehlerOhneBenachrichtigung() {
         UUID id = einreichen().getId().value();

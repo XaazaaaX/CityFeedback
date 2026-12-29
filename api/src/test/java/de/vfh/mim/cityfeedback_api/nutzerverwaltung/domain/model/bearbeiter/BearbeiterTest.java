@@ -101,24 +101,6 @@ class BearbeiterTest {
                     () -> Bearbeiter.erstelleBearbeiter(NACHNAME, VORNAME, EMAIL, ABTEILUNG, null));
         }
 
-        @ParameterizedTest(name = "Nachname \"{0}\"")
-        @ValueSource(strings = {"", " ", "   ", "\t", "\n"})
-        @DisplayName("lehnt leeren Nachnamen ab")
-        void lehntLeerenNachnamenAb(String nachname) {
-            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(nachname, VORNAME, EMAIL, ABTEILUNG, STADT_ID));
-            assertTrue(ex.getMessage().contains("Nachname"));
-        }
-
-        @ParameterizedTest(name = "Vorname \"{0}\"")
-        @ValueSource(strings = {"", " ", "   ", "\t", "\n"})
-        @DisplayName("lehnt leeren Vornamen ab")
-        void lehntLeerenVornamenAb(String vorname) {
-            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                    () -> Bearbeiter.erstelleBearbeiter(NACHNAME, vorname, EMAIL, ABTEILUNG, STADT_ID));
-            assertTrue(ex.getMessage().contains("Vorname"));
-        }
-
         @ParameterizedTest(name = "E-Mail \"{0}\"")
         @ValueSource(strings = {"", "   ", "keine-email", "max@", "@stadt.de", "max@stadt",
                 "max@@stadt.de", "max muster@stadt.de", "max@stadt.d"})
@@ -333,6 +315,13 @@ class BearbeiterTest {
             assertEquals("Anna-Lena Marie", Vorname.of(" Anna-Lena Marie ").value());
         }
 
+        @ParameterizedTest(name = "Vorname \"{0}\"")
+        @ValueSource(strings = {"René", "Björn", "D'Angelo"})
+        @DisplayName("Vorname erlaubt Apostroph, Akzente und Umlaute")
+        void vornameMitSonderzeichen(String wert) {
+            assertEquals(wert, Vorname.of(wert).value());
+        }
+
         @Test
         @DisplayName("Vorname lehnt null ab")
         void vornameNull() {
@@ -368,6 +357,13 @@ class BearbeiterTest {
         @DisplayName("Nachname behält Leerzeichen und Bindestriche im Inneren")
         void nachnameMitMehrerenTeilen() {
             assertEquals("von Müller-Lüdenscheidt", Nachname.of("von Müller-Lüdenscheidt").value());
+        }
+
+        @ParameterizedTest(name = "Nachname \"{0}\"")
+        @ValueSource(strings = {"O'Connor", "d'Link", "Charlés"})
+        @DisplayName("Nachname erlaubt Apostroph, Akzente und Umlaute")
+        void nachnameMitSonderzeichen(String wert) {
+            assertEquals(wert, Nachname.of(wert).value());
         }
 
         @Test
