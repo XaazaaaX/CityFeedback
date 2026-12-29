@@ -626,14 +626,14 @@ Die Ids der Testuser sind fest und lassen sich z. B. in der Swagger UI verwenden
 
 ## Event Storming durchführen
 
-Wir haben das Event Storming direkt zu dritt in einem Miro Board durchgefürt. Dabei haben wir uns in den ersten Minuten mit der Schaffung eines einheitlichen Verständnisses zu dem Vorgehen und der Aufgabenstellung beschäftigt. Dieser Punkt war uns wichtig, denn wir wollten zwar ein umfangreiches aber dennoch zielgerichtetes Storming durchführen.
+Wir haben das Event Storming direkt zu dritt in einem Miro Board durchgeführt. Dabei haben wir uns in den ersten Minuten mit der Schaffung eines einheitlichen Verständnisses zu dem Vorgehen und der Aufgabenstellung beschäftigt. Dieser Punkt war uns wichtig, denn wir wollten zwar ein umfangreiches, aber dennoch zielgerichtetes Storming durchführen.
 
-In der nachfolgenden Abbildung 1 wird unser erste grobe Struktur gezeigt.
+In der nachfolgenden Abbildung 1 wird unsere erste grobe Struktur gezeigt.
 
 ![Abbildung 1: Event Storming](doc/img/uebung_3_event_storming.png)
 _Abb. 1 : Event Storming_ 
 
-Nach weiteren Diskussionen und der Reduzierung der Komplexität sind wir bei der in Abbildung 2 gezeigten Zielbild des Event Storming einig geworden.
+Nach weiteren Diskussionen und der Reduzierung der Komplexität sind wir uns bei dem in Abbildung 2 gezeigten Zielbild des Event Storming einig geworden.
 
 
 ![Abbildung 2: Reduziertes Event Storming](doc/img/uebung_3_vereinfacht.png)
@@ -642,14 +642,15 @@ _Abb. 2 : Reduziertes Event Storming_
 | Nr. | Akteur | Command | Event |
 | :--- | :--- | :--- | :--- |
 | **1** | Bürger | BürgerRegistriert | Bürger hat sich registriert |
-| **2** | Bürger | BürgerLogin | Bürger hat sich eingelogt |
-| **3** | Bürger | MeldungErstellt | Bürger hat eine Meldung erstellt |
-| **4** | Bearbeiter | MeldungInBearbeitung | Bearbeiter nimmt die Meldung in Bearbeitung |
-| **5** | Bearbeiter | MeldungKommentiert | Bearbeiter erstellt einen Kommentar |
-| **6** | Bearbeiter | MeldungAbgeschlossen | Bearbeiter ändert den Status auf abgeschlossen |
-| **7** | System (Policy) | BenachrichtungVersenden | Das System hat den Bürger über die Statusänderung informiert. |
+| **2** | Bürger | BürgerLogin | Bürger hat sich eingeloggt |
+| **3** | Bürger | BürgerLogout | Bürger hat sich ausgeloggt |
+| **4** | Bürger | MeldungErstellt | Bürger hat eine Meldung erstellt |
+| **5** | Bearbeiter | MeldungInBearbeitung | Bearbeiter nimmt die Meldung in Bearbeitung |
+| **6** | Bearbeiter | MeldungKommentiert | Bearbeiter erstellt einen Kommentar |
+| **7** | Bearbeiter | MeldungAbgeschlossen | Bearbeiter ändert den Status auf abgeschlossen |
+| **8** | System (Policy) | BenachrichtigungVersenden | Das System hat den Bürger über die Statusänderung informiert. |
 
-**Ablauf und Reaktionen:** Die Registrierung und der Login ist Voraussetzung für das Erstellen einer Meldung. Bei einer Statusänderung durch einen neuen Bearbeiterkommentar, den Abschluss der Bearbeitung oder der Meldungserstellung reagiert eine Anwendungs-Policy auf das jeweilige Event und veranlasst eine Benachrichtigung an den meldenden Bürger.
+**Ablauf und Reaktionen:** Die Registrierung und der Login sind Voraussetzung für das Erstellen einer Meldung. Bei der Meldungserstellung, der Übernahme in Bearbeitung, einem neuen Bearbeiterkommentar oder dem Abschluss der Bearbeitung reagiert eine Anwendungs-Policy auf das jeweilige Event und veranlasst eine Benachrichtigung an den meldenden Bürger.
 
 ---
 ## Domain-Modell (grobe Gesamtsicht)
@@ -664,7 +665,7 @@ classDiagram
     betreff
     text
     erstellZeitpunkt
-    bearbeiterId
+    erstellerId
   }
 
   class Buerger["Bürger"] {
@@ -736,7 +737,7 @@ classDiagram
 ```
 _Abb. 3 : Domain-Modell Klassendiagramm_ 
 
-**Beziehungen:** Ein Bürger kann mehrere Meldungen einreichen. Eine Meldung kann von mehreren Bearbeitern, aber immer nur einer zur Zeit, bearbeitet werden. Der Meldungsinhalt, sowie die Kommentare sind Value Objekts, die in der Entität Meldung zusammengeführt werden. Dazu kommen die Werte aus Kategorie und Status. Jede Meldung betrifft genau eine Stadt, und jeder Bearbeiter arbeitet für genau eine Stadt. Das Einreichen, ein Statuswechsel und ein neuer Kommentar lösen jeweils eine Benachrichtigung an den Bürger aus, der die Meldung erstellt hat.
+**Beziehungen:** Ein Bürger kann mehrere Meldungen einreichen. Eine Meldung kann von mehreren Bearbeitern, aber immer nur einer zur Zeit, bearbeitet werden. Der Meldungsinhalt sowie die Kommentare sind Value Objects, die in der Entität Meldung zusammengeführt werden. Dazu kommen die Werte aus Kategorie und Status. Jede Meldung betrifft genau eine Stadt, und jeder Bearbeiter arbeitet für genau eine Stadt. Wichtige Änderungen an einer Meldung lösen eine Benachrichtigung an den Bürger aus, der sie erstellt hat (siehe [Ablauf einer Benachrichtigung](#ablauf-einer-benachrichtigung)).
 
 ---
 
@@ -750,6 +751,27 @@ Im Event Storming haben wir drei Bounded Contexts identifiziert. Während der Um
 | **Support**<br>Benachrichtigung | Benachrichtigungssystem für die Bürger über Änderungen | keine eigenen, reagiert auf die Events der Meldungsverwaltung |
 | **Generic**<br>Nutzerverwaltung | Registrierung und Login - alles rund um die Verwaltung der Nutzenden | im Event Storming Registrierung/Login, im Code nicht als Domain Events umgesetzt |
 | **Generic**<br>Stadtverwaltung | Stellt die Liste der Städte bereit, denen Meldungen und Bearbeiter zugeordnet sind | keine |
+
+**Beziehungen der Kontexte:**
+
+```mermaid
+flowchart LR
+  MV["<b>Meldungsverwaltung</b><br/>Core"]:::core
+  BN["<b>Benachrichtigung</b><br/>Support"]:::support
+  NV["<b>Nutzerverwaltung</b><br/>Generic"]:::generic
+  SV["<b>Stadtverwaltung</b><br/>Generic"]:::generic
+  MV -- "Domain Events" --> BN
+  MV -. "melderId, bearbeiterId" .-> NV
+  MV -. "stadtId" .-> SV
+  NV -. "stadtId" .-> SV
+  BN -. "empfaengerId" .-> NV
+  classDef core fill:#d5e8d4,stroke:#82b366,color:#000
+  classDef support fill:#dae8fc,stroke:#6c8ebf,color:#000
+  classDef generic fill:#f5f5f5,stroke:#666666,color:#000
+```
+
+- **Durchgezogener Pfeil:** Die Meldungsverwaltung veröffentlicht Domain Events, die Benachrichtigung reagiert darauf. Das ist die einzige direkte Abhängigkeit im Code zwischen zwei Kontexten.
+- **Gestrichelte Pfeile:** Ein Kontext merkt sich nur die Id (UUID) aus einem anderen Kontext und verwendet keine seiner Klassen. Die Benachrichtigung speichert neben der `empfaengerId` auch die `meldungId`.
 
 Neben den Kontexten gibt es einen kleinen **Shared Kernel** (`shared`). Er enthält nur die gemeinsame, fachneutrale `Id`, die alle Kontexte nutzen dürfen. Er ist kein eigener Kontext und hat keine Events; die Domain Events gehören der Meldungsverwaltung.
 
@@ -790,6 +812,9 @@ classDiagram
     -email: Email
     -vorname: Vorname
     -nachname: Nachname
+    +erstelleBuerger(nachname: String, vorname: String, email: String): Bürger
+    +aendereName(neuerVorname: Vorname, neuerNachname: Nachname): void
+    +aendereEmail(neueEmail: Email): void
   }
 
   class Bearbeiter {
@@ -800,6 +825,10 @@ classDiagram
     -vorname: Vorname
     -nachname: Nachname
     -stadtId: UUID
+    +erstelleBearbeiter(nachname: String, vorname: String, email: String, abteilung: String, stadtId: UUID): Bearbeiter
+    +aendereName(neuerVorname: Vorname, neuerNachname: Nachname): void
+    +aendereEmail(neueEmail: Email): void
+    +wechsleAbteilung(neueAbteilung: Abteilung): void
   }
 
   class Stadt {
@@ -887,6 +916,30 @@ Alle drei Events enthalten außerdem `meldungId`, `melderId`, `betreff` und `zei
 
 **Statusregeln:** Als einfacher Workflow gilt `EINGEREICHT -> IN_BEARBEITUNG -> KOMMENTIERT -> ERLEDIGT` oder `ABGELEHNT`. Gibt der Bearbeiter die Meldung vor dem ersten Kommentar wieder frei, geht sie von `IN_BEARBEITUNG` zurück auf `EINGEREICHT`. Nach dem ersten Kommentar bleibt sie auch beim Freigeben `KOMMENTIERT` und kann beliebig oft weiter kommentiert werden. Ein erneuter Statuswechsel aus `ERLEDIGT` oder `ABGELEHNT` ist nicht vorgesehen. Die Regeln stehen an einer Stelle im Code: `Status#kannWechselnNach`. Eine Prüfung der Berechtigung (z. B. ob der angemeldete Bearbeiter zuständig ist) ist noch nicht umgesetzt.
 
+### Ablauf einer Benachrichtigung
+
+Benachrichtigt wird immer der Bürger, der die Meldung erstellt hat. Bearbeiter erhalten keine Benachrichtigungen. Ob eine entsteht, hängt davon ab, was mit der Meldung passiert:
+
+| Was passiert | Domain Event | Benachrichtigung an den Bürger |
+| :--- | :--- | :--- |
+| Bürger reicht eine Meldung ein | `MeldungEingereicht` | „Ihre Meldung ist eingegangen“ |
+| Bearbeiter übernimmt eine eingereichte Meldung | `MeldungStatusGeaendert` | „Neuer Status: in Bearbeitung“ |
+| Bearbeiter kommentiert | `MeldungKommentiert` | „Neuer Kommentar zu Ihrer Meldung“ |
+| Bearbeiter schließt die Meldung ab | `MeldungStatusGeaendert` | „Neuer Status: erledigt“ oder „Neuer Status: abgelehnt“ |
+| Bearbeiter gibt die Meldung wieder frei | – | keine |
+| Bearbeiter übernimmt eine bereits kommentierte, freigegebene Meldung | – | keine, der Status bleibt `KOMMENTIERT` |
+
+So läuft es im Code ab:
+
+1. **Event merken:** Die Meldung ändert ihren Zustand und merkt sich das passende Domain Event.
+2. **Speichern und veröffentlichen:** Der `MeldungService` speichert die Meldung und veröffentlicht danach die gemerkten Events.
+3. **Reagieren:** Erst wenn die Änderung endgültig in der Datenbank steht (nach dem Commit), reagiert die `BenachrichtigungPolicy`. Schlägt das Speichern fehl, entsteht keine Benachrichtigung.
+4. **Benachrichtigung anlegen:** Die Policy erzeugt mit den `NachrichtenVorlagen` Betreff und Text und speichert die `Benachrichtigung` als ungelesen in einer eigenen Transaktion.
+5. **Anzeigen:** Die Weboberfläche fragt alle 30 Sekunden nach neuen Benachrichtigungen und zeigt die Anzahl der ungelesenen an der Glocke. Eine E-Mail wird nicht verschickt.
+6. **Lesen:** Öffnet der Bürger eine Benachrichtigung oder markiert sie als gelesen, wird sie über `markiereAlsGelesen()` auf gelesen gesetzt.
+
+Die technischen Details stehen in [Übung 6](#domain-events-und-benachrichtigungen).
+
 ---
 
 ## Domain Services und Repositories
@@ -895,10 +948,10 @@ Alle drei Events enthalten außerdem `meldungId`, `melderId`, `betreff` und `zei
 
 | Service | Art | Aufgabe | Methoden |
 | :--- | :--- | :--- | :--- |
-| **BuergerService** | Anwendungsservice | Registriert und ändert Bürger und prüft die Eindeutigkeit der E-Mail-Adresse. | `legeBuergerAn(command)`<br>`aendereBuerger(command)` |
-| **BearbeiterService** | Anwendungsservice | Legt Bearbeiter an, ändert sie und prüft die Eindeutigkeit der E-Mail-Adresse. | `legeBearbeiterAn(command)`<br>`aendereBearbeiter(command)` |
+| **BuergerService** | Anwendungsservice | Registriert und ändert Bürger und prüft die Eindeutigkeit der E-Mail-Adresse. | `alleBuerger()`<br>`findeBuerger(id)`<br>`legeBuergerAn(command)`<br>`aendereBuerger(command)` |
+| **BearbeiterService** | Anwendungsservice | Legt Bearbeiter an, ändert sie und prüft die Eindeutigkeit der E-Mail-Adresse. | `alleBearbeiter()`<br>`findeBearbeiter(id)`<br>`legeBearbeiterAn(command)`<br>`aendereBearbeiter(command)` |
 | **NutzerLoginService** | Anwendungsservice | Findet zu einer E-Mail-Adresse den Nutzer mit Rolle und ggf. Stadt. | `findeNutzerMitEmail(email)` |
-| **MeldungService** | Anwendungsservice | Steuert den Lebenszyklus einer Meldung und veröffentlicht nach dem Speichern die Domain Events. | `reicheMeldungEin(command)`<br>`weiseBearbeiterZu(command)`<br>`hebeBearbeiterZuordnungAuf(meldungId)`<br>`fuegeKommentarHinzu(command)`<br>`aendereStatus(command)`<br>`erstelleStatistik(...)` |
+| **MeldungService** | Anwendungsservice | Steuert den Lebenszyklus einer Meldung und veröffentlicht nach dem Speichern die Domain Events. | `alleMeldungen()`<br>`alleOffenenMeldungen()`<br>`findeMeldung(id)`<br>`findeMeldungenZuBuerger(melderId)`<br>`findeMeldungenZuStadt(stadtId)`<br>`reicheMeldungEin(command)`<br>`weiseBearbeiterZu(command)`<br>`hebeBearbeiterZuordnungAuf(meldungId)`<br>`fuegeKommentarHinzu(command)`<br>`aendereStatus(command)`<br>`erstelleStatistik(...)` |
 | **MeldungsAuswertung** | Domain Service | Wertet Meldungen aus (siehe [Übung 7](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)). | `anzahlProStadtUndStatus(...)`<br>`gesamtAnzahl(...)`<br>`haeufigsteKategorie(...)` |
 | **StadtService** | Anwendungsservice | Liefert die verfügbaren Städte. | `alleStaedte()` |
 | **BenachrichtigungService** | Anwendungsservice | Liefert die Benachrichtigungen eines Bürgers und markiert sie als gelesen. | `benachrichtigungenFuer(empfaengerId)`<br>`anzahlUngelesen(empfaengerId)`<br>`markiereAlsGelesen(id)` |
@@ -906,11 +959,11 @@ Alle drei Events enthalten außerdem `meldungId`, `melderId`, `betreff` und `zei
 
 ### Repositories
 
-| Repository | Verantwortlichkeit | Beispielmethoden |
+| Repository | Verantwortlichkeit | Methoden |
 |---|---|---|
-| `MeldungRepository` | Lädt und speichert das vollständige Meldungsaggregat einschließlich Inhalt und Kommentaren. | `save(Meldung)`<br>`findById(Id): Optional<Meldung>`<br>`findByMelderId(UUID): List<Meldung>`<br>`findByStadtId(UUID): List<Meldung>` |
-| `BuergerRepository` | Lädt und speichert Bürger. | `save(Buerger)`<br>`findById(Id): Optional<Buerger>`<br>`findByEmail(Email): Optional<Buerger>`<br>`existsByEmail(Email): boolean` |
-| `BearbeiterRepository` | Lädt und speichert Bearbeiter. | `save(Bearbeiter)`<br>`findById(Id): Optional<Bearbeiter>`<br>`findByEmail(Email): Optional<Bearbeiter>`<br>`existsByEmail(Email): boolean` |
+| `MeldungRepository` | Lädt und speichert das vollständige Meldungsaggregat einschließlich Inhalt und Kommentaren. | `save(Meldung)`<br>`findById(Id): Optional<Meldung>`<br>`findAll(): List<Meldung>`<br>`findByMelderId(UUID): List<Meldung>`<br>`findByStadtId(UUID): List<Meldung>` |
+| `BuergerRepository` | Lädt und speichert Bürger. | `save(Buerger)`<br>`findById(Id): Optional<Buerger>`<br>`findAll(): List<Buerger>`<br>`findByEmail(Email): Optional<Buerger>`<br>`existsByEmail(Email): boolean` |
+| `BearbeiterRepository` | Lädt und speichert Bearbeiter. | `save(Bearbeiter)`<br>`findById(Id): Optional<Bearbeiter>`<br>`findAll(): List<Bearbeiter>`<br>`findByEmail(Email): Optional<Bearbeiter>`<br>`existsByEmail(Email): boolean` |
 | `StadtRepository` | Lädt und speichert Städte. | `save(Stadt)`<br>`findAll(): List<Stadt>` |
 | `BenachrichtigungRepository` | Lädt und speichert Benachrichtigungen. | `save(Benachrichtigung)`<br>`findById(Id): Optional<Benachrichtigung>`<br>`findByEmpfaengerId(UUID): List<Benachrichtigung>` |
 
@@ -924,12 +977,73 @@ Alle drei Events enthalten außerdem `meldungId`, `melderId`, `betreff` und `zei
 2. **Von innen nach außen:** Value Objects und Aggregate implementieren, anschließend Repository-Schnittstellen, Application Services und Infrastruktur.
 3. **Test-first:** Invarianten wie ungültige Statusübergänge und leere Kommentare mit Unit-Tests absichern.
 4. **Events nach Änderungen veröffentlichen:** Erst nach erfolgreichem Speichern wird eine Benachrichtigungs-Policy über Status- oder Kommentaränderungen informiert.
-5. **Kontextgrenzen erhalten:** Bürger- und Meldungsverwaltung greifen nur über IDs und definierte Schnittstellen aufeinander zu.
+5. **Kontextgrenzen erhalten:** Nutzer- und Meldungsverwaltung greifen nur über IDs und definierte Schnittstellen aufeinander zu.
 6. **Domäne frameworkfrei halten:** Fachliche Regeln und Value Objects benötigen keine Spring- oder Datenbank-Abhängigkeit.
 
 ### Umsetzung
 Programmiersprache: Java<br>
 Framework: Spring Boot 
+
+### Domain Model in Java
+
+Das Aggregat `Meldung` zeigt, wie wir das Modell in Code umsetzen (gekürzt, `...` steht für Ausgelassenes). Der Zustand ist nur über Fachmethoden änderbar, Setter gibt es nicht. Eine neue Meldung entsteht über eine Factory-Methode. Nicht erlaubte Statuswechsel und ungültige Werte führen zu einem Fehler, und es wird nichts gespeichert.
+
+```java
+public class Meldung {
+
+    private final Id id;
+    private MeldungInhalt inhalt;
+    private Status status;
+    private final UUID melderId;
+    private UUID bearbeiterId;
+    private final List<Kommentar> kommentare;
+    private final List<MeldungEvent> domainEvents = new ArrayList<>();
+    // ...
+
+    public void kommentieren(UUID erstellerId, String betreff, String text) {
+        wechsleStatus(Status.KOMMENTIERT);
+        Kommentar kommentar = Kommentar.of(erstellerId, betreff, text);
+        this.kommentare.add(kommentar);
+        domainEvents.add(new MeldungKommentiert(id.value(), melderId, inhalt.betreff(),
+                kommentar.betreff(), erstellerId, kommentar.erstellZeitpunkt()));
+    }
+
+    private Status wechsleStatus(Status neuerStatus) {
+        if (!this.status.kannWechselnNach(neuerStatus)) {
+            throw new IllegalStateException(
+                    "Statuswechsel von " + this.status + " nach " + neuerStatus + " ist nicht erlaubt.");
+        }
+        Status alterStatus = this.status;
+        this.status = neuerStatus;
+        return alterStatus;
+    }
+}
+```
+
+Welche Statuswechsel erlaubt sind, weiß der Wertebereich `Status` selbst:
+
+```java
+public enum Status {
+
+    EINGEREICHT,
+    IN_BEARBEITUNG,
+    KOMMENTIERT,
+    ERLEDIGT,
+    ABGELEHNT;
+
+    public boolean kannWechselnNach(Status ziel) {
+        return switch (this) {
+            case EINGEREICHT -> ziel == IN_BEARBEITUNG;
+            case IN_BEARBEITUNG -> ziel == EINGEREICHT || ziel == KOMMENTIERT;
+            case KOMMENTIERT -> ziel == ERLEDIGT || ziel == ABGELEHNT || ziel == KOMMENTIERT;
+            case ERLEDIGT, ABGELEHNT -> false;
+        };
+    }
+    // ...
+}
+```
+
+Beide Klassen kommen ohne Spring und Datenbank aus. Die Regeln lassen sich deshalb mit einfachen Unit-Tests prüfen, zum Beispiel, dass eine neue Meldung nicht direkt auf `ERLEDIGT` gesetzt werden kann (`MeldungTest`).
 
 ### Paketstruktur (Java)
 
