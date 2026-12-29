@@ -55,7 +55,9 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Bereich 1: Offene Meldungen filtern](#bereich-1-offene-meldungen-filtern)
   - [Bereich 2: Auswertung der Meldungen pro Stadt und Status](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)
   - [Bereich 3: Bearbeiter-Zuweisung mit Optional](#bereich-3-bearbeiter-zuweisung-mit-optional)
+  - [Transformation: Meldungen für die API umwandeln](#transformation-meldungen-für-die-api-umwandeln)
   - [Endpunkte zum Ausprobieren](#endpunkte-zum-ausprobieren)
+  - [Reflexion](#reflexion)
 
 
 # Projektüberblick
@@ -1394,13 +1396,13 @@ INFO  BenachrichtigungLoggingAspect : Benachrichtigung erstellt: Ereignis Meldun
 
 # Übung 7: Funktionale Programmierkonzepte in der Projektentwicklung
 
-Funktionale Konzepte setzen wir dort ein, wo Daten aus der Meldungsverwaltung gefiltert, gruppiert oder zusammengefasst werden. Jeder Bereich ist nach der Aufgabenstellung gegliedert: aktueller Code, Überarbeitung und Verbesserung. Die Snippets sind gekürzt; der vollständige Code liegt in `api/src/main/java/.../meldungsverwaltung`.
+Funktionale Konzepte setzen wir dort ein, wo Daten aus der Meldungsverwaltung gefiltert, gruppiert oder zusammengefasst werden. Jeder Bereich ist nach der Aufgabenstellung gegliedert: aktueller Code, Überarbeitung und Verbesserung. In Bereich 3 haben wir vorhandenen Code umgebaut. Die Funktionen aus Bereich 1 und 2 gab es vorher nicht, dort zeigt eine Schleife zum Vergleich, wie die imperative Lösung aussähe. Die Snippets sind gekürzt; der vollständige Code liegt in `api/src/main/java/.../meldungsverwaltung`.
 
 ## Bereich 1: Offene Meldungen filtern
 
 ### Aktueller Code
 
-Der `MeldungService` konnte nur alle Meldungen laden (`alleMeldungen()`). Eine Liste der offenen Meldungen hätte jeder Aufrufer selbst bauen müssen, typischerweise mit einer Schleife und einer Statusabfrage, die die Fachregel „offen = weder erledigt noch abgelehnt“ an jeder Stelle wiederholt:
+Der `MeldungService` konnte nur alle Meldungen laden (`alleMeldungen()`). Eine Liste der offenen Meldungen hätte jeder Aufrufer selbst bauen müssen, typischerweise mit einer Schleife und einer Statusabfrage, die die Fachregel „offen = weder erledigt noch abgelehnt“ an jeder Stelle wiederholt. Diese Schleife stand nie im Projekt, sie dient nur dem Vergleich:
 
 ```java
 List<Meldung> offene = new ArrayList<>();
@@ -1441,12 +1443,13 @@ public List<Meldung> alleOffenenMeldungen() {
 - **Fachlogik am richtigen Ort:** Die Regel „offen“ steht einmal im Aggregat und wird über `Meldung::istOffen` wiederverwendet, unter anderem in Bereich 2 (`MeldungsKriterium.offen()`).
 - **Keine veränderlichen Hilfsvariablen:** Es gibt keine Liste, die in einer Schleife befüllt wird.
 - **Tests:** `MeldungServiceTest#alleOffenenMeldungen`.
+- **Nutzung:** `alleOffenenMeldungen()` wird bisher nur in Tests aufgerufen, einen eigenen Endpunkt gibt es nicht. Die Regel `istOffen` nutzt auch die Statistik aus Bereich 2 (`nurOffene=true`).
 
 ## Bereich 2: Auswertung der Meldungen pro Stadt und Status
 
 ### Aktueller Code
 
-Meldungen ließen sich nur einzeln nach Stadt oder Bürger laden (`findeMeldungenZuStadt`, `findeMeldungenZuBuerger`). Eine Übersicht, wie viele Meldungen je Stadt in welchem Status sind, gab es nicht. Imperativ bräuchte sie verschachtelte Maps, die von Hand angelegt und hochgezählt werden, und jede weitere Filterbedingung (Kategorie, nur offene) wäre ein zusätzliches `if` in der Schleife:
+Meldungen ließen sich nur einzeln nach Stadt oder Bürger laden (`findeMeldungenZuStadt`, `findeMeldungenZuBuerger`). Eine Übersicht, wie viele Meldungen je Stadt in welchem Status sind, gab es nicht. Imperativ bräuchte sie verschachtelte Maps, die von Hand angelegt und hochgezählt werden, und jede weitere Filterbedingung (Kategorie, nur offene) wäre ein zusätzliches `if` in der Schleife. Auch dieser Code dient nur dem Vergleich:
 
 ```java
 Map<UUID, Map<Status, Long>> ergebnis = new HashMap<>();
@@ -1553,9 +1556,9 @@ Beispiel: Für Stadt A mit zwei eingereichten und einer erledigten Meldung und S
 
 - **Deklarativ statt Zählschleife:** Gruppierung und Zählung stehen in einem Ausdruck; es gibt keine von Hand gepflegten Zwischen-Maps und kein `computeIfAbsent`/`merge`.
 - **Kombinierbare Filter:** Neue Bedingungen werden als weiteres Kriterium ergänzt, ohne die Auswertung zu ändern. Kriterien sind einzeln testbar und auch für andere Abfragen wiederverwendbar.
-- **Kein `null` im Ergebnis:** Fehlt eine häufigste Kategorie, ist das `Optional` leer; das Ergebnis-Record kopiert die Map unveränderlich (`Map.copyOf`).
+- **Kein `null` im Ergebnis:** Fehlt eine häufigste Kategorie, ist das `Optional` leer; das Ergebnis-Record kopiert die äußere Map unveränderlich (`Map.copyOf`). Die inneren Maps je Stadt bleiben technisch veränderbar.
 - **DDD-konform:** Die Auswertung ist ein reiner Domain Service ohne Spring; der `ArchitekturTest` prüft das weiterhin.
-- **Performance:** Gefiltert wird vor der Gruppierung, die Daten werden in einem Durchlauf gruppiert, und `EnumMap`/`EnumSet` sind für Enum-Schlüssel die schnellsten Maps und Mengen.
+- **Performance:** Gefiltert wird vor der Gruppierung, und `EnumMap`/`EnumSet` sind für Enum-Schlüssel besonders effizient. Die Statistik lädt alle Meldungen aus der Datenbank und geht sie zweimal durch: für die Gruppierung und für die häufigste Kategorie. Bei großen Datenmengen wäre eine Abfrage besser, die schon in der Datenbank filtert und zählt.
 - **Tests:** `MeldungsKriteriumTest` (Fabrikmethoden, `und`/`oder`/`nicht`, Lambda als Kriterium), `MeldungsAuswertungTest` (verschachtelte Gruppierung, Enum-Reihenfolge, Filtern vor dem Gruppieren, Summe, häufigste Kategorie inklusive Gleichstand, leere Eingabe) und vier neue Fälle in `MeldungServiceTest` für `erstelleStatistik` (ohne Filter, Stadt und Kategorie, nur offene, kein Treffer).
 
 ## Bereich 3: Bearbeiter-Zuweisung mit Optional
@@ -1634,6 +1637,18 @@ public boolean hatBearbeiter() {
 - **Gleiches Verhalten:** Prüfung und Statuswechsel laufen weiterhin vor der Zuweisung; schlägt der Wechsel fehl (z. B. bei `ERLEDIGT`), bleibt der Bearbeiter unverändert. Persistenz und REST-Ausgabe sind nicht betroffen.
 - **Tests:** Die bestehenden Tests zu Zuweisen und Aufheben laufen unverändert. Neu ist in `MeldungTest` der Block `BearbeiterZuweisungOptional` mit acht Fällen: leerer Bearbeiter bei neuer Meldung, Zuweisung bei `EINGEREICHT` mit genau einem Statuswechsel-Event, Zuweisung bei `KOMMENTIERT` ohne Event, Fehler bei bereits zugeordnetem Bearbeiter, bei `ERLEDIGT` und bei `null`, Aufheben ohne Bearbeiter sowie Aufheben, das den Bearbeiter leert.
 
+## Transformation: Meldungen für die API umwandeln
+
+Neben Gruppierung, Reduktion und Filtern nutzen wir auch die Transformation mit `map`. Der `MeldungController` wandelt die Meldungen aus der Domain in Ausgabe-DTOs um, damit die API nicht direkt vom Domain-Modell abhängt:
+
+```java
+return ergebnis.stream()
+        .map(MeldungAusgabeDto::von)
+        .toList();
+```
+
+Jede Meldung wird einzeln umgewandelt, die ursprüngliche Liste bleibt unverändert. `MeldungAusgabeDto.von` wandelt auf dieselbe Weise auch die Kommentare einer Meldung um. Getestet ist das in `MeldungControllerTest`.
+
 ## Endpunkte zum Ausprobieren
 
 Bereich 2 und 3 sind zusätzlich als REST-Endpunkte im `MeldungController` verfügbar und lassen sich über die Swagger UI ausprobieren. Die Statistik nutzt das Bearbeiter-Dashboard, den Bearbeiter-Endpunkt nutzt das Frontend derzeit nicht:
@@ -1653,3 +1668,15 @@ return service.findeMeldung(id).zugewiesenerBearbeiter()
 ```
 
 Getestet werden beide Endpunkte in `MeldungControllerTest` (Statistik ohne und mit allen Filtern, ohne Treffer, unbekannte Kategorie; Bearbeiter vorhanden, nicht vorhanden, Meldung unbekannt).
+
+## Reflexion
+
+**Vorteile und Nachteile.** Der funktionale Code beschreibt, was herauskommen soll, und nicht jeden einzelnen Schritt. Schleifen, Hilfslisten und von Hand gezählte Werte entfallen. Die Methoden in `MeldungsAuswertung` haben keine Seiteneffekte und lassen sich deshalb ohne Spring und ohne Datenbank testen. Nachteile sehen wir bei verschachtelten Ausdrücken: Das doppelte `groupingBy` und die Kombination aus `flatMap` und `reduce` muss man genau lesen. Auch das Debuggen ist schwieriger, weil viele Schritte in einem Ausdruck stehen. Außerdem lädt die Statistik alle Meldungen in den Speicher. Für unser Projekt reicht das, bei großen Datenmengen wäre eine Datenbankabfrage besser.
+
+**LLM-Einsatz.** Das LLM hat uns geholfen, geeignete Stellen im Code zu finden, die Stream-Ausdrücke zu schreiben und Testfälle zu erstellen. Auch komplexe Ausdrücke haben wir uns damit erklären lassen. Die Vorschläge haben wir geprüft und nur übernommen, was zu unserem Projekt passt.
+
+**Codequalität und Lesbarkeit.** Die Regel, wann eine Meldung offen ist, steht im Backend jetzt an einer Stelle und wird über `Meldung::istOffen` wiederverwendet. Neue Filter lassen sich als weiteres `MeldungsKriterium` ergänzen, ohne die Auswertung zu ändern. `Optional` macht in der Methodensignatur sichtbar, dass ein Wert fehlen kann. Kurze Streams sind gut lesbar, längere haben wir mit Kommentaren erklärt.
+
+**Herausforderungen.** Schwierig war vor allem die Statistik, weil Filter, Gruppierung und Zählung zusammenspielen und jeder Filter optional ist. Gelöst haben wir das mit kleinen Kriterien, die einzeln getestet und dann verknüpft werden. Bei der Bearbeiter-Zuweisung musste das Verhalten gleich bleiben, das haben die vorhandenen Tests abgesichert. Das Feld `bearbeiterId` haben wir bewusst nicht in ein `Optional` umgewandelt, damit Datenbank und REST-Ausgabe unverändert bleiben.
+
+**Lessons Learned.** Funktionale Konzepte lohnen sich vor allem beim Filtern, Gruppieren und Zusammenfassen von Daten. Sie passen gut zu DDD, weil Fachregeln als benannte Funktionen in der Domain liegen. Nicht jede Schleife oder `null`-Prüfung muss ersetzt werden, entscheidend ist, dass der Code verständlicher wird. Lange Ausdrücke würden wir früh in benannte Methoden aufteilen.
