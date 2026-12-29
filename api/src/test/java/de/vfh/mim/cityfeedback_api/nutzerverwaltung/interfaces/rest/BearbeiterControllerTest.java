@@ -271,6 +271,22 @@ class BearbeiterControllerTest {
         }
 
         @Test
+        @DisplayName("201 bei Vor- und Nachnamen mit genau 100 Zeichen")
+        void namenMitMaximalerLaenge() throws Exception {
+            String name = "x".repeat(100);
+            when(service.legeBearbeiterAn(new LegeBearbeiterAnCommand(
+                    name, name, "max@stadt.de", "Bauamt", STADT_ID)))
+                    .thenReturn(bearbeiter(MAX_ID, name, name, "max@stadt.de", "Bauamt"));
+
+            mvc.perform(post(URL)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(name, name, "max@stadt.de", "Bauamt")))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.nachname").value(name))
+                    .andExpect(jsonPath("$.vorname").value(name));
+        }
+
+        @Test
         @DisplayName("400 ohne Service-Aufruf bei zu langem Wert")
         void zuLang() throws Exception {
             mvc.perform(post(URL)

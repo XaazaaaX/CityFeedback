@@ -505,8 +505,9 @@ Beispiel:
 ```java
 public record Email(String value) {
 
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "^[A-Za-z0-9_%+-]+(?:\\.[A-Za-z0-9_%+-]+)*"
+                    + "@(?:(?!-)[A-Za-z0-9-]+(?<!-)\\.)+[A-Za-z]{2,}$");
 
     public Email {
         Objects.requireNonNull(value, "E-Mail darf nicht null sein.");
@@ -522,7 +523,7 @@ public record Email(String value) {
 }
 ```
 1. `record Email(String value)` – eine E-Mail ist nur ein Text, aber ein **geprüfter** Text.
-2. `EMAIL_PATTERN` – ein regulärer Ausdruck (Muster): Zeichen, dann `@`, dann Domain, dann Punkt und mindestens zwei Buchstaben.
+2. `EMAIL_PATTERN` – ein regulärer Ausdruck (Muster): Zeichen, dann `@`, dann Domain, dann Punkt und mindestens zwei Buchstaben. Punkte am Rand oder doppelt (`max@stadt..de`) und Bindestriche am Rand eines Domain-Teils sind nicht erlaubt.
 3. `value = value.trim().toLowerCase(Locale.ROOT)` – Leerzeichen weg, alles klein. So sind `Max@Example.com` und `max@example.com` dieselbe E-Mail.
 4. Passt das Muster nicht, wird eine `IllegalArgumentException` geworfen. **Es kann also nie ein ungültiges `Email`-Objekt existieren.**
 5. `of(...)` ist eine kurze Fabrikmethode zum Erzeugen.
@@ -2165,8 +2166,8 @@ Insgesamt gibt es **zehn Meldungen** in drei Städten, und jeder Status kommt vo
 
 | Bereich | Werkzeug | Ort | Umfang (gezählt) |
 | :--- | :--- | :--- | :--- |
-| Backend | JUnit 5, Spring Boot Test, Mockito, MockMvc, ArchUnit | `api/src/test/java/...` | 39 Testdateien mit 322 `@Test`-, 9 `@ParameterizedTest`- und 7 `@ArchTest`-Einträgen |
-| Frontend | Vitest über `@angular/build:unit-test` (`app/angular.json`) | `app/src/app/**/*.spec.ts` | 9 Spec-Dateien, 90 Testfälle (`it.each` pro Datensatz gezählt) |
+| Backend | JUnit 5, Spring Boot Test, Mockito, MockMvc, ArchUnit | `api/src/test/java/...` | 41 Testdateien mit 327 `@Test`-, 12 `@ParameterizedTest`- und 7 `@ArchTest`-Einträgen, beim Ausführen 395 Tests |
+| Frontend | Vitest über `@angular/build:unit-test` (`app/angular.json`) | `app/src/app/**/*.spec.ts` | 9 Spec-Dateien, 91 Tests beim Ausführen |
 
 Tests im Backend laufen im Spring-Profil **`test`** (`api/src/test/resources/application-test.properties`): eigene, leere H2-Datenbank `cityfeedback-test`, keine Testdaten. Jeder Test legt an, was er braucht. Einzige Ausnahme ist der `TestdatenZuordnungTest`: Er startet die Anwendung im Profil `dev`, weil er genau diese Testdaten prüft.
 
@@ -2178,11 +2179,11 @@ Starten:
 
 | Art | Beispiele | Besonderheit |
 | :--- | :--- | :--- |
-| **Domain-Unit-Tests** | `MeldungTest`, `MeldungDomainEventsTest`, `MeldungsKriteriumTest`, `BuergerTest`, `BearbeiterTest`, `StadtTest`, `BenachrichtigungTest`, `NachrichtTest`, `NachrichtenVorlagenTest`, `IdTest` | ohne Spring, ohne Datenbank → sehr schnell |
+| **Domain-Unit-Tests** | `MeldungTest`, `MeldungDomainEventsTest`, `MeldungsKriteriumTest`, `BuergerTest`, `BearbeiterTest`, `EmailTest`, `StadtTest`, `BenachrichtigungTest`, `NachrichtTest`, `NachrichtenVorlagenTest`, `IdTest` | ohne Spring, ohne Datenbank → sehr schnell |
 | **Domain-Service-Test** | `MeldungsAuswertungTest` | reine Funktionen: Eingabe rein, Ergebnis prüfen |
 | **Application-Service-Tests** | `MeldungServiceTest`, `MeldungServiceEventsTest`, `BuergerServiceTest`, `BearbeiterServiceTest`, `NutzerLoginServiceTest`, `BenachrichtigungServiceTest`, `BenachrichtigungPolicyTest` | mit einem **Repository im Speicher** statt Datenbank |
 | **Controller-Unit-Tests** | `MeldungControllerTest`, `BuergerControllerTest`, `BearbeiterControllerTest`, `LoginControllerTest`, `BenachrichtigungControllerTest` | z. B. mit Mockito (`@ExtendWith(MockitoExtension.class)`) |
-| **Repository-Tests** | `JpaMeldungRepositoryTest`, `JpaBuergerRepositoryTest`, `JpaBearbeiterRepositoryTest`, `JpaStadtRepositoryTest` | `@SpringBootTest` + `@ActiveProfiles("test")`, echte H2 |
+| **Repository-Tests** | `JpaMeldungRepositoryTest`, `JpaBuergerRepositoryTest`, `JpaBearbeiterRepositoryTest`, `JpaStadtRepositoryTest`, `JpaBenachrichtigungRepositoryTest` | `@SpringBootTest` + `@ActiveProfiles("test")`, echte H2 |
 | **Integrationstests** | `BenachrichtigungIntegrationTest`, `BearbeiterControllerIntegrationTest`, `StadtControllerIntegrationTest`, `CityfeedbackApiApplicationTests` | ganzer Spring-Kontext |
 | **AOP-Test** | `BenachrichtigungLoggingAspectTest` | Aspekt ohne Spring mit `AspectJProxyFactory` |
 | **Testdaten-Tests** | `MeldungTestdatenTest`, `BuergerTestdatenTest`, `BearbeiterTestdatenTest`, `StadtTestdatenTest`, `TestdatenZuordnungTest` | prüfen die `dev`-Testdaten; `TestdatenZuordnungTest` prüft, dass die Daten der Kontexte zusammenpassen (z. B. dass jeder Melder existiert) |

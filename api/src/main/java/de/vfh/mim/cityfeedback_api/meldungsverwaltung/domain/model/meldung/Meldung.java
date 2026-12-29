@@ -161,11 +161,14 @@ public class Meldung {
      * @param erstellerId UUID des kommentierenden Bearbeiters
      * @param betreff     Betreff des Kommentars
      * @param text        Text des Kommentars
-     * @throws IllegalStateException wenn der Status den Wechsel nicht erlaubt
+     * @throws NullPointerException     wenn ein Pflichtwert fehlt
+     * @throws IllegalArgumentException wenn Betreff oder Text leer ist
+     * @throws IllegalStateException    wenn der Status den Wechsel nicht erlaubt
      */
     public void kommentieren(UUID erstellerId, String betreff, String text) {
-        wechsleStatus(Status.KOMMENTIERT);
+        // erst den Kommentar prüfen, dann den Status wechseln: kein halb geänderter Zustand
         Kommentar kommentar = Kommentar.of(erstellerId, betreff, text);
+        wechsleStatus(Status.KOMMENTIERT);
         this.kommentare.add(kommentar);
         // bewusst nur ein Event (kein zusätzliches MeldungStatusGeaendert), siehe MeldungKommentiert
         domainEvents.add(new MeldungKommentiert(id.value(), melderId, inhalt.betreff(),
