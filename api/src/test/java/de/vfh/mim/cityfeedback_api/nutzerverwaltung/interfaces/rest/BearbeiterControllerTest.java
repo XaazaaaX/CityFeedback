@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Unit-Test des {@link BearbeiterController} samt {@link BearbeiterExceptionHandler}.
+ * Unit-Test des {@link BearbeiterController} samt {@link NutzerverwaltungExceptionHandler}.
  * <p>
  * Ohne Spring-Kontext und ohne Datenbank: Der {@link BearbeiterService} ist ein
  * Mockito-Mock. Geprüft wird nur, was der Controller selbst leistet: URLs,
@@ -81,7 +81,7 @@ class BearbeiterControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new BearbeiterController(service))
-                .setControllerAdvice(new BearbeiterExceptionHandler())
+                .setControllerAdvice(new NutzerverwaltungExceptionHandler())
                 .build();
     }
 

@@ -78,6 +78,18 @@ describe('LoginComponent', () => {
     expect(component.isSubmitting).toBe(false);
   });
 
+  it.each([0, 502, 503, 504])('meldet bei Status %i, dass das Backend nicht erreichbar ist', (status) => {
+    nutzerService.pruefeEmail.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status }))
+    );
+
+    component.login({ invalid: false });
+
+    expect(component.errorMessage).toBe('Das Backend ist derzeit nicht erreichbar.');
+    expect(component.isSubmitting).toBe(false);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('zeigt bei einer ungültigen Backend-Anfrage den E-Mail-Formatfehler', () => {
     nutzerService.pruefeEmail.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 400 }))

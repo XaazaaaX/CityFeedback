@@ -55,7 +55,7 @@ class BuergerControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new BuergerController(service))
-                .setControllerAdvice(new BuergerExceptionHandler())
+                .setControllerAdvice(new NutzerverwaltungExceptionHandler())
                 .build();
     }
 

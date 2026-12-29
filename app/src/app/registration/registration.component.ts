@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
+import { BACKEND_NICHT_ERREICHBAR, istBackendNichtErreichbar } from '../backend-fehler';
 import { NutzerService } from '../nutzer.service';
 import { SessionService } from '../session.service';
 
@@ -51,9 +52,13 @@ export class RegistrationComponent {
         void this.router.navigate(['/dashboard']);
       },
       error: (error: HttpErrorResponse) => {
-        this.errorMessage = error.status === 409
-          ? 'Diese E-Mail-Adresse ist bereits vergeben.'
-          : 'Die Registrierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.';
+        if (istBackendNichtErreichbar(error)) {
+          this.errorMessage = BACKEND_NICHT_ERREICHBAR;
+        } else {
+          this.errorMessage = error.status === 409
+            ? 'Diese E-Mail-Adresse ist bereits vergeben.'
+            : 'Die Registrierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.';
+        }
         this.isSubmitting = false;
       }
     });

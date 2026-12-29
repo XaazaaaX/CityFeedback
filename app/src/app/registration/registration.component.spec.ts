@@ -101,6 +101,21 @@ describe('RegistrationComponent', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it.each([0, 502, 503, 504])('meldet bei Status %i, dass das Backend nicht erreichbar ist', (status) => {
+    nutzerService.registriereBuerger.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status }))
+    );
+
+    component.register({
+      invalid: false,
+      resetForm: vi.fn()
+    });
+
+    expect(component.errorMessage).toBe('Das Backend ist derzeit nicht erreichbar.');
+    expect(component.isSubmitting).toBe(false);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('zeigt für ein leeres Formular alle erforderlichen Pflichtfeldhinweise', async () => {
     const fixture = TestBed.createComponent(RegistrationComponent);
     fixture.detectChanges();

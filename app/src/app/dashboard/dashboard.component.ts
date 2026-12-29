@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { BACKEND_NICHT_ERREICHBAR, istBackendNichtErreichbar } from '../backend-fehler';
 import { BenachrichtigungenService } from '../benachrichtigungen.service';
 import {
   Meldung,
@@ -311,8 +312,8 @@ export class DashboardComponent implements OnInit {
         this.changeDetectorRef.detectChanges();
       },
       error: (error: HttpErrorResponse) => {
-        this.formErrorMessage = error.status === 0
-          ? 'Das Backend ist derzeit nicht erreichbar.'
+        this.formErrorMessage = istBackendNichtErreichbar(error)
+          ? BACKEND_NICHT_ERREICHBAR
           : 'Die Meldung konnte nicht gespeichert werden.';
         this.isSubmitting = false;
         this.changeDetectorRef.detectChanges();
@@ -489,8 +490,8 @@ export class DashboardComponent implements OnInit {
   }
 
   private aktionsFehlermeldung(error: HttpErrorResponse): string {
-    if (error.status === 0) {
-      return 'Das Backend ist derzeit nicht erreichbar.';
+    if (istBackendNichtErreichbar(error)) {
+      return BACKEND_NICHT_ERREICHBAR;
     }
     if (error.status === 409) {
       return 'Der Meldungsstatus erlaubt diese Aktion derzeit nicht.';

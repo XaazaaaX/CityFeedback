@@ -646,6 +646,7 @@ describe('DashboardComponent', () => {
 
   it.each([
     [0, 'Das Backend ist derzeit nicht erreichbar.'],
+    [502, 'Das Backend ist derzeit nicht erreichbar.'],
     [500, 'Die Meldung konnte nicht gespeichert werden.']
   ])('zeigt bei fehlgeschlagener Meldungsübermittlung für HTTP-Status %i eine Fehlermeldung', (status, message) => {
     const user: NutzerSitzung = { id: 'buerger-1', rolle: 'BUERGER' };
@@ -671,6 +672,7 @@ describe('DashboardComponent', () => {
 
   it.each([
     ['zuweisen', 0, 'Das Backend ist derzeit nicht erreichbar.'],
+    ['zuweisen', 502, 'Das Backend ist derzeit nicht erreichbar.'],
     ['freigeben', 409, 'Der Meldungsstatus erlaubt diese Aktion derzeit nicht.'],
     ['kommentieren', 500, 'Die Aktion konnte nicht gespeichert werden.'],
     ['abschließen', 500, 'Die Aktion konnte nicht gespeichert werden.']

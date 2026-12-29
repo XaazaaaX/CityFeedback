@@ -1,6 +1,7 @@
 package de.vfh.mim.cityfeedback_api.nutzerverwaltung.interfaces.rest;
 
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.exception.BearbeiterNichtGefundenException;
+import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.exception.BuergerNichtGefundenException;
 import de.vfh.mim.cityfeedback_api.nutzerverwaltung.application.exception.EmailBereitsVergebenException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -9,14 +10,19 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Übersetzt Fehler der Bearbeiter-Schnittstelle in HTTP-Antworten
+ * Übersetzt Fehler aller Schnittstellen der Nutzerverwaltung (Bürger, Bearbeiter, Login) in HTTP-Antworten
  * im Format "Problem Details" (RFC 9457).
  */
-@RestControllerAdvice(basePackageClasses = BearbeiterController.class)
-public class BearbeiterExceptionHandler {
+@RestControllerAdvice(basePackageClasses = NutzerverwaltungExceptionHandler.class)
+public class NutzerverwaltungExceptionHandler {
+
+    @ExceptionHandler(BuergerNichtGefundenException.class)
+    public ProblemDetail buergerNichtGefunden(BuergerNichtGefundenException ex) {
+        return problem(HttpStatus.NOT_FOUND, "Bürger nicht gefunden", ex.getMessage());
+    }
 
     @ExceptionHandler(BearbeiterNichtGefundenException.class)
-    public ProblemDetail nichtGefunden(BearbeiterNichtGefundenException ex) {
+    public ProblemDetail bearbeiterNichtGefunden(BearbeiterNichtGefundenException ex) {
         return problem(HttpStatus.NOT_FOUND, "Bearbeiter nicht gefunden", ex.getMessage());
     }
 
