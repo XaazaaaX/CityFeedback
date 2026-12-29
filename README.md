@@ -47,8 +47,10 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Aufgabe 5: Reflexion zu Metriken und LLM](#aufgabe-5-reflexion-zu-metriken-und-llm)
 - [Übung 6: Domain Events, Benachrichtigungen und AOP](#übung-6-domain-events-benachrichtigungen-und-aop)
   - [Domain Events und Benachrichtigungen](#domain-events-und-benachrichtigungen)
+  - [Frontend zu den Geschäftsprozessen](#frontend-zu-den-geschäftsprozessen)
   - [AOP-Analyse](#aop-analyse)
   - [AOP-Integration: Logging-Aspekt](#aop-integration-logging-aspekt)
+  - [LLM-Einsatz für AOP](#llm-einsatz-für-aop)
 - [Übung 7: Funktionale Programmierkonzepte in der Projektentwicklung](#übung-7-funktionale-programmierkonzepte-in-der-projektentwicklung)
   - [Bereich 1: Offene Meldungen filtern](#bereich-1-offene-meldungen-filtern)
   - [Bereich 2: Auswertung der Meldungen pro Stadt und Status](#bereich-2-auswertung-der-meldungen-pro-stadt-und-status)
@@ -1065,7 +1067,7 @@ Die Pakete sind zuerst nach **Bounded Context** und darin nach **Schichten** geg
 ```text
 api/src/main/java/de/vfh/mim/cityfeedback_api/
 ├── CityfeedbackApiApplication.java
-├── config/                          Querschnitt: OpenAPI/Swagger, Startmeldung mit den Adressen
+├── config/                          übergreifend: OpenAPI/Swagger, Startmeldung mit den Adressen
 ├── shared/                          Domänenübergreifende Bausteine: Id
 │
 ├── stadtverwaltung/                 Bounded Context (Generic)
@@ -1090,7 +1092,7 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 │   │   ├── persistence/             JPA-Entities, Mapper, Spring-Data-Repositories, Adapter
 │   │   └── testdaten/               Testdaten (nur Profil "dev")
 │   └── interfaces/
-│       └── rest/                    Buerger-, Bearbeiter- und LoginController, ExceptionHandler, dto/
+│       └── rest/                    Buerger-, Bearbeiter- und LoginController, NutzerverwaltungExceptionHandler, dto/
 │
 ├── meldungsverwaltung/              Bounded Context (Core)
 │   ├── domain/
@@ -1239,7 +1241,7 @@ Gemessen haben wir das Backend ohne Tests mit PMD, einem Werkzeug zur statischen
 
 | Metrik | Wert | Bewertung |
 | :--- | :--- | :--- |
-| Methoden und Konstruktoren | 363 | – |
+| Methoden und Konstruktoren | 359 | – |
 | Komplexität pro Methode (Anzahl der Pfade) | im Schnitt 1,2, höchstens 6 | niedrig; der Höchstwert entsteht durch `switch`-Ausdrücke in `Status#kannWechselnNach` und `NachrichtenVorlagen` |
 | Größte Klasse | `Meldung` mit 98 Anweisungen | vertretbar, weil sie als Aggregate Root alle Regeln zur Meldung enthält |
 | Methoden mit fünf oder mehr Parametern | 13, höchstens 10 Parameter | auffällig |
@@ -1253,7 +1255,7 @@ Die Abdeckung messen JaCoCo (API) und Vitest (UI) in der Pipeline. Das Ziel von 
 | Teil | Zeilen | Verzweigungen |
 | :--- | :--- | :--- |
 | API | 98,4 % | 92,9 % |
-| UI | 93,5 % | 89,3 % |
+| UI | 93,5 % | 89,4 % |
 
 Zusätzliche Tests haben wir gezielt dort geschrieben, wo Fachregeln stehen: leere und fehlende Kommentare, Sonderfälle bei E-Mail-Adressen, Namen mit Sonderzeichen, das Speichern von Benachrichtigungen und der Ablauf bis zur abgelehnten Meldung. Die Ideen dafür kamen aus einer Prüfung der Tests mit dem LLM. Dabei fielen auch zwei Fehler im Code auf, siehe [Übung 4](#aufgabe-3-implementierung-mit-llm-als-pair-programmer-tdd-schritt-2). Die größte Lücke in der UI ist die Startseite, für die es keinen eigenen Test gibt.
 
@@ -1263,14 +1265,14 @@ Regelverletzungen prüft Checkstyle in der Pipeline; aktuell gibt es keine. Dopp
 
 | Schweregrad | Befund | Vorschlag des LLM | Stand |
 | :--- | :--- | :--- | :--- |
-| Mittel | `BearbeiterExceptionHandler` und `BuergerExceptionHandler` enthalten 30 fast gleiche Zeilen | zusammenführen | nicht umgesetzt, beide bleiben getrennt |
+| Mittel | Zwei Exception-Handler der Nutzerverwaltung (Bürger und Bearbeiter) enthielten 30 fast gleiche Zeilen | zusammenführen | umgesetzt: gemeinsamer `NutzerverwaltungExceptionHandler` |
 | Mittel | Veraltete Abhängigkeiten, z. B. Spring Boot 4.1.2 statt 4.2.1 und Angular 22.2 statt 22.3; `package.json` lässt bei Angular Vorabversionen zu | aktualisieren und danach alle Tests ausführen | offen |
-| Mittel | Das Dashboard ist mit 500 Zeilen TypeScript und 447 Zeilen HTML sehr groß | in kleinere Komponenten aufteilen, z. B. Statistik, Meldungsliste und Detailansicht | offen |
+| Mittel | Das Dashboard ist mit rund 500 Zeilen TypeScript und 447 Zeilen HTML sehr groß | in kleinere Komponenten aufteilen, z. B. Statistik, Meldungsliste und Detailansicht | offen |
 | Niedrig | Lange Parameterlisten (siehe Aufgabe 1) und kleinere Wiederholungen in den Controllern | so lassen | bewusst akzeptiert |
 
 Für die ausgelieferten Pakete der UI meldet `npm audit` keine bekannten Sicherheitslücken.
 
-**Bereits abgebaut:** Die Klasse `Id` lag früher in mehreren Bounded Contexts als Kopie vor. Wir haben sie im Shared Kernel zusammengeführt und damit den doppelten Code entfernt.
+**Abgebaut:** Den doppelten Code in den Exception-Handlern haben wir nach der Messung entfernt; die Antworten der API sind gleich geblieben. Schon vorher lag die Klasse `Id` in mehreren Bounded Contexts als Kopie vor, sie ist jetzt im Shared Kernel zusammengeführt.
 
 ## Aufgabe 4: Frontend
 
@@ -1284,7 +1286,7 @@ Das LLM hat uns bei allem geholfen, vom Programmieren bis zum Design. Wir haben 
 
 Metriken haben uns geholfen, den Zustand des Codes nicht nur nach Gefühl zu beurteilen. Die Testabdeckung sehen wir nach jedem Lauf der Pipeline direkt in der Job Summary, ebenso Verstöße gegen die Checkstyle-Regeln. Mit über 98 % abgedeckten Zeilen in der API und über 93 % in der Oberfläche liegen wir deutlich über dem Ziel von 80 %.
 
-Die einmalige Messung mit PMD zeigte eine niedrige Komplexität, aber auch Auffälligkeiten, die kein Test findet: doppelten Code in zwei Exception-Handlern und lange Parameterlisten. Gelernt haben wir auch, dass gute Werte nicht alles sagen. Eine Zeile gilt als abgedeckt, sobald ein Test sie ausführt, auch wenn ein wichtiger Fehlerfall noch fehlt. Lange Parameterlisten sind außerdem nicht immer ein Problem, zum Beispiel wenn ein Objekt vollständig aus der Datenbank wiederhergestellt wird. Metriken zeigen also, wo man genauer hinsehen sollte, die Bewertung bleibt unsere Aufgabe.
+Die einmalige Messung mit PMD zeigte eine niedrige Komplexität, aber auch Auffälligkeiten, die kein Test findet: lange Parameterlisten und doppelten Code in zwei Exception-Handlern, die wir danach zusammengeführt haben. Gelernt haben wir auch, dass gute Werte nicht alles sagen. Eine Zeile gilt als abgedeckt, sobald ein Test sie ausführt, auch wenn ein wichtiger Fehlerfall noch fehlt. Lange Parameterlisten sind außerdem nicht immer ein Problem, zum Beispiel wenn ein Objekt vollständig aus der Datenbank wiederhergestellt wird. Metriken zeigen also, wo man genauer hinsehen sollte, die Bewertung bleibt unsere Aufgabe.
 
 Beim Frontend hat uns das LLM ähnlich viel geholfen wie beim Backend und bei der Pipeline, hier vom Programmieren bis zum Design. So konnten wir schnell eine funktionierende Oberfläche bauen und an das Backend anbinden. Wir haben sie bewusst einfach gehalten: vier Seiten, eine Benachrichtigungsglocke und keine eigene Fachlogik im Browser. Der Preis dafür ist, dass das Dashboard mit jeder Funktion gewachsen und inzwischen sehr groß ist.
 
@@ -1323,29 +1325,40 @@ sequenceDiagram
 
 **Entscheidungen:**
 
-- **Events nach dem Commit:** Die `BenachrichtigungPolicy` reagiert mit `@TransactionalEventListener` erst nach dem erfolgreichen Commit (README, Implementierungsstrategie Punkt 4). Schlägt der Anwendungsfall fehl, entsteht keine Benachrichtigung. Jede Benachrichtigung wird in einer eigenen Transaktion gespeichert.
+- **Events nach dem Commit:** Die `BenachrichtigungPolicy` reagiert mit `@TransactionalEventListener` erst nach dem erfolgreichen Commit (siehe Punkt 4 der angepassten Strategie in [Übung 4](#aufgabe-1-review-der-implementierungsstrategie)). Schlägt der Anwendungsfall fehl, entsteht keine Benachrichtigung. Jede Benachrichtigung wird in einer eigenen Transaktion gespeichert.
 - **Kontextgrenze:** Die Benachrichtigung darf aus der Meldungsverwaltung nur die Domain Events verwenden (Published Language). Die Events selbst enthalten keine Typen wie `Status` oder `Meldung`. Beides prüft der `ArchitekturTest`.
 - **Kein doppeltes Event beim Kommentieren:** Der erste Kommentar ändert auch den Status auf `KOMMENTIERT`. Dafür entsteht nur `MeldungKommentiert`, damit der Bürger nicht zwei Nachrichten für denselben Vorgang erhält.
 - **Rekonstruieren erzeugt keine Events:** Beim Laden aus der Datenbank (`Meldung.rekonstruiere`) entsteht kein Event, weil Laden kein fachliches Ereignis ist.
 
 **REST-Schnittstellen:** Städte werden über `GET /api/staedte` geladen. Jede neue Meldung enthält eine `stadtId`; Mitarbeiterkonten sind ebenfalls einer Stadt zugeordnet, deren `stadtId` die Login-Antwort bereitstellt. `GET /api/meldungen` erfordert genau einen Filter: `melderId` für Bürger oder `stadtId` für die Mitarbeiteransicht. Benachrichtigungen: `GET /api/benachrichtigungen?empfaengerId={uuid}`, `GET /api/benachrichtigungen/ungelesen/anzahl?empfaengerId={uuid}` und `PUT /api/benachrichtigungen/{id}/gelesen`.
 
+## Frontend zu den Geschäftsprozessen
+
+Die drei Domain Events sind in der Oberfläche als durchgehende Abläufe umgesetzt: Meldung einreichen, übernehmen und abschließen sowie kommentieren. Nach dem Einreichen zeigt das Dashboard die Eingangsbestätigung aus der API. Über weitere Schritte informiert die Benachrichtigungsglocke, ein Klick auf eine Benachrichtigung öffnet die passende Meldung.
+
+| Anforderung | Umsetzung |
+| :--- | :--- |
+| Eingabeprüfung | Pflichtfelder, E-Mail-Format und Höchstlängen werden vor dem Absenden geprüft, der Hinweis steht direkt am Feld |
+| Prozesssteuerung | Es erscheinen nur Aktionen, die zu Rolle, Status und Zuordnung der Meldung passen; während einer Anfrage ist der Button gesperrt |
+| Fehlerbehandlung | Verständliche Meldungen, z. B. bei bereits vergebener E-Mail-Adresse oder nicht erlaubtem Statuswechsel. Ist das Backend nicht erreichbar, melden das Registrierung, Anmeldung und die Aktionen im Dashboard mit demselben Text |
+| Responsive Gestaltung (Bonus) | Media Queries passen Seiten, Formulare und Dashboard an kleine Bildschirme an |
+
 ## AOP-Analyse
 
-**Grundlagen.** Aspektorientierte Programmierung trennt *Querschnittsbelange* (Cross-cutting Concerns) von der Fachlogik. Das sind Aufgaben wie Logging, Transaktionen oder Sicherheitsprüfungen, die viele Klassen betreffen, aber zu keiner fachlich gehören. Ein *Aspekt* bündelt einen solchen Belang an einer Stelle. *Join Points* sind die Stellen im Programmablauf, an denen ein Aspekt eingreifen kann; in Spring AOP sind das Methodenaufrufe von Spring-Beans. Ein *Pointcut* ist ein Ausdruck, der festlegt, welche Join Points gemeint sind, z. B. „alle Methoden im Paket `benachrichtigung.application`“. Ein *Advice* ist der Code, der dort ausgeführt wird: `@Before` vor dem Aufruf, `@After`/`@AfterReturning`/`@AfterThrowing` danach bzw. bei Erfolg oder Fehler und `@Around` um den Aufruf herum (z. B. für Zeitmessungen). Beim *Weaving* werden Aspekte und Fachcode verbunden. Spring macht das zur Laufzeit, indem es für betroffene Beans Proxys erzeugt; AspectJ kann auch beim Kompilieren oder Laden der Klassen weben.
+**Grundlagen.** Aspektorientierte Programmierung trennt *übergreifende Aufgaben* (Cross-Cutting Concerns) von der Fachlogik. Dazu gehören Logging, Transaktionen oder Sicherheitsprüfungen, die viele Klassen betreffen, aber zu keiner fachlich gehören. Ein *Aspekt* bündelt eine solche Aufgabe an einer Stelle. *Join Points* sind die Stellen im Programmablauf, an denen ein Aspekt eingreifen kann; in Spring AOP sind das Methodenaufrufe von Spring-Beans. Ein *Pointcut* ist ein Ausdruck, der festlegt, welche Join Points gemeint sind, z. B. „alle Methoden im Paket `benachrichtigung.application`“. Ein *Advice* ist der Code, der dort ausgeführt wird: `@Before` vor dem Aufruf, `@After`/`@AfterReturning`/`@AfterThrowing` danach bzw. bei Erfolg oder Fehler und `@Around` um den Aufruf herum (z. B. für Zeitmessungen). Beim *Weaving* werden Aspekte und Fachcode verbunden. Spring macht das zur Laufzeit, indem es für betroffene Beans Proxys erzeugt; AspectJ kann auch beim Kompilieren oder Laden der Klassen weben.
 
-**Querschnittsbelange in CityFeedback.**
+**Übergreifende Aufgaben in CityFeedback.**
 
-| Belang | Wo im Projekt | Umsetzung |
+| Aufgabe | Wo im Projekt | Umsetzung |
 | :--- | :--- | :--- |
 | Logging / Nachvollziehbarkeit | Reaktion auf Domain Events, Anwendungsfälle | **eigener Aspekt** (siehe unten) |
 | Transaktionen | alle Anwendungsservices | bereits AOP: `@Transactional` erzeugt einen Proxy |
-| Fehler in HTTP-Antworten übersetzen | alle Controller | `@RestControllerAdvice` je Kontext (aspektähnlich, aber Spring-MVC-Mechanismus) |
+| Fehler in HTTP-Antworten übersetzen | Controller von Nutzer-, Meldungsverwaltung und Benachrichtigung | `@RestControllerAdvice` je Kontext (aspektähnlich, aber Spring-MVC-Mechanismus); die Stadtverwaltung braucht keinen, weil sie nur eine Liste ohne Eingaben liefert |
 | Eingabeprüfung | REST-DTOs | Bean Validation (`@Valid`) |
 | Performance-Monitoring | Ereignisverarbeitung | im Logging-Aspekt per `@Around` (Warnung ab 500 ms) |
 | Sicherheitsprüfungen | z. B. „nur Bearbeiter dürfen kommentieren“ | noch nicht umgesetzt und ein möglicher weiterer Aspekt: Es gibt zwar eine Anmeldung per E-Mail, die API prüft aber nicht, wer eine Anfrage stellt |
 
-**Wiederholende Funktionalitäten.** Ohne Aspekt stünde in jeder Methode der Policy und des Services dasselbe Muster: Aufruf loggen, Ergebnis loggen, Fehler abfangen und loggen, Zeit messen. Diese Wiederholung verdeckt die eigentliche Fachlogik und wird bei neuen Methoden leicht vergessen. Ähnlich wiederholt sich in den Exception-Handlern die Übersetzung von „nicht gefunden“ in 404; hier wäre ein gemeinsamer Handler ein nächster Schritt.
+**Wiederholende Funktionalitäten.** Ohne Aspekt stünde in jeder Methode der Policy und des Services dasselbe Muster: Aufruf loggen, Ergebnis loggen, Fehler abfangen und loggen, Zeit messen. Diese Wiederholung verdeckt die eigentliche Fachlogik und wird bei neuen Methoden leicht vergessen. Ähnlich wiederholte sich in der Nutzerverwaltung die Übersetzung von Fehlern in HTTP-Antworten; Bürger, Bearbeiter und Login teilen sich deshalb jetzt einen Exception-Handler.
 
 ## AOP-Integration: Logging-Aspekt
 
@@ -1364,7 +1377,20 @@ INFO  BenachrichtigungLoggingAspect : Aufruf: BenachrichtigungPolicy.beiStatusGe
 INFO  BenachrichtigungLoggingAspect : Benachrichtigung erstellt: Ereignis MeldungStatusGeaendert verarbeitet in 4 ms
 ```
 
-`BenachrichtigungPolicy` und `BenachrichtigungService` enthalten dadurch keine einzige Log-Zeile. Nachrichtentexte werden nicht protokolliert (`Benachrichtigung#toString` lässt sie weg). Getestet wird der Aspekt ohne Spring mit `AspectJProxyFactory` (`BenachrichtigungLoggingAspectTest`) und im laufenden Spring-Kontext (`BenachrichtigungIntegrationTest`).
+`BenachrichtigungPolicy` und `BenachrichtigungService` enthalten dadurch keine einzige Log-Zeile. Der Text einer Benachrichtigung wird nicht protokolliert (`Benachrichtigung#toString` lässt ihn weg). Ids, Status und die Betreffe von Meldung und Kommentar stehen dagegen im Log, weil sie Teil der Events sind. Getestet wird der Aspekt ohne Spring mit `AspectJProxyFactory` (`BenachrichtigungLoggingAspectTest`) und im laufenden Spring-Kontext (`BenachrichtigungIntegrationTest`).
+
+## LLM-Einsatz für AOP
+
+**Übergreifende Aufgaben finden.** Die Idee für einen Logging-Aspekt kam von uns. Logging passt gut, weil es an vielen Stellen gebraucht wird, aber zu keiner Fachlogik gehört. Das LLM hat uns geholfen, die Übersicht der übergreifenden Aufgaben in der [AOP-Analyse](#aop-analyse) zusammenzustellen. Dort sieht man auch, dass wir AOP mit `@Transactional` schon vorher genutzt haben.
+
+**Aspekt entwickeln.** Bei der Umsetzung hat uns das LLM unterstützt. Der Aspekt nutzt mehrere Advice-Typen, jeden für eine eigene Aufgabe: `@Before` für den Aufruf, `@AfterReturning` für das Ergebnis, `@AfterThrowing` für Fehler und `@Around` für die Dauer. Die Pointcuts sind auf die Anwendungsschicht der Benachrichtigung begrenzt. Die Domain bleibt dadurch frei von Spring und Logging, wie es unsere Architektur verlangt.
+
+**Implementierung verbessern.** Drei Details halten das Log lesbar: Listen erscheinen nur mit ihrer Anzahl, erwartbare fachliche Fehler nur als Warnung ohne Stacktrace, und langsame Verarbeitungen fallen als Warnung auf. Bei einer späteren Prüfung mit dem LLM fielen außerdem zwei fast gleiche Exception-Handler in der Nutzerverwaltung auf. Wir haben sie zu einem gemeinsamen Handler zusammengeführt.
+
+**Reflexion.** Nützlich war das LLM vor allem bei der Schreibweise der Pointcuts und bei der Wahl des passenden Advice-Typs. Eine Herausforderung bei AOP ist, dass man dem Fachcode nicht ansieht, dass ein Aspekt eingreift. Ein falscher Pointcut löst keinen Fehler aus, der Aspekt läuft dann einfach nicht. Deshalb testen wir den Aspekt einzeln und zusätzlich in der laufenden Anwendung. Außerdem greift Spring AOP nur bei Aufrufen, die über den Proxy einer Spring-Bean laufen, nicht bei Aufrufen innerhalb derselben Klasse.
+
+**Learnings.** Für künftige Projekte nehmen wir mit: Aspekte eignen sich für technische Aufgaben, Fachregeln gehören weiter in die Domain. Pointcuts sollten möglichst eng gefasst sein. Vorschläge des LLM für Aspekte prüfen wir mit Tests, weil sich Fehler sonst leicht übersehen lassen.
+
 
 # Übung 7: Funktionale Programmierkonzepte in der Projektentwicklung
 

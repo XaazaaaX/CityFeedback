@@ -289,7 +289,7 @@ Das JSON kommt im Angular-`subscribe` an (`DashboardComponent.reicheMeldungEin`,
 
 ### Was passiert bei Fehlern?
 
-Fehler werden pro Kontext in einem `@RestControllerAdvice` in HTTP-Antworten übersetzt:
+Fehler werden pro Kontext in einem `@RestControllerAdvice` in HTTP-Antworten übersetzt (nur die Stadtverwaltung braucht keinen, sie liefert bloß eine Liste):
 
 `api/.../meldungsverwaltung/interfaces/rest/MeldungExceptionHandler.java`
 ```java
@@ -377,7 +377,7 @@ Im Code gibt es unter `api/src/main/java/de/vfh/mim/cityfeedback_api/` **vier Bo
 | `nutzerverwaltung` | **Generic Subdomain** (allgemein) | Bürger und Bearbeiter anlegen, ändern, Login per E-Mail | `Buerger`, `Bearbeiter` |
 | `stadtverwaltung` | **Generic Subdomain** | Liste der Städte | `Stadt` |
 | `shared` | **Shared Kernel** | gemeinsame, fachneutrale `Id` | – |
-| `config` | Querschnitt (kein Kontext) | Swagger-Konfiguration, Start-Log | – |
+| `config` | übergreifend (kein Kontext) | Swagger-Konfiguration, Start-Log | – |
 
 - **Core** = darin steckt der eigentliche Wert der Anwendung. Hier lohnt sich der meiste Aufwand.
 - **Supporting** = wichtig, aber kein Alleinstellungsmerkmal.
@@ -1031,7 +1031,7 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 │   ├── domain/                         model/buerger, model/bearbeiter, model/shared (Email, Vorname, Nachname), repository/
 │   ├── application/                    command/, exception/, model/ (NutzerIdentitaet, NutzerRolle), service/
 │   ├── infrastructure/                 persistence/, testdaten/
-│   └── interfaces/rest/                BuergerController, BearbeiterController, LoginController, Handler, dto/
+│   └── interfaces/rest/                BuergerController, BearbeiterController, LoginController, NutzerverwaltungExceptionHandler, dto/
 └── stadtverwaltung/                    Generic Subdomain
     ├── domain/                         model/stadt/Stadt, repository/StadtRepository
     ├── application/service/            StadtService
@@ -1051,9 +1051,9 @@ api/src/main/java/de/vfh/mim/cityfeedback_api/
 
 ## 4. Aspektorientierte Programmierung (AOP)
 
-### Das Problem: Querschnittsbelange
+### Das Problem: übergreifende Aufgaben
 
-Manche Aufgaben braucht man **überall**, sie gehören aber fachlich **nirgendwo** hin. Beispiele: Protokollieren (Logging), Zeitmessung, Transaktionen, Sicherheitsprüfungen. Man nennt sie **Querschnittsbelange** (englisch *Cross-cutting Concerns*).
+Manche Aufgaben braucht man **überall**, sie gehören aber fachlich **nirgendwo** hin. Beispiele: Protokollieren (Logging), Zeitmessung, Transaktionen, Sicherheitsprüfungen. Man nennt sie **übergreifende Aufgaben** (englisch *Cross-Cutting Concerns*).
 
 Ohne AOP sähe jede Methode der `BenachrichtigungPolicy` ungefähr so aus (gedachtes Beispiel, **nicht** im Code):
 
@@ -1273,7 +1273,7 @@ INFO  BenachrichtigungLoggingAspect : Benachrichtigung erstellt: Ereignis Meldun
 
 Grenzen von Spring AOP (gut für Rückfragen): Es greift nur bei **Methodenaufrufen an Spring-Beans** und nur, wenn der Aufruf **von außen durch den Proxy** kommt. Ruft eine Methode eine andere Methode **derselben** Klasse auf (z. B. `speichere(...)` in der Policy), läuft das nicht durch den Proxy und wird nicht extra geloggt.
 
-### Weitere Querschnittsbelange im Projekt (aus der AOP-Analyse in der README)
+### Weitere übergreifende Aufgaben im Projekt (aus der AOP-Analyse in der README)
 
 | Belang | Umsetzung |
 | :--- | :--- |
@@ -1832,6 +1832,7 @@ flowchart TB
 | `meldungen.service.ts` | Service + Typen | alle Aufrufe an `/api/meldungen` |
 | `staedte.service.ts` | Service + Typ | `/api/staedte` |
 | `benachrichtigungen.service.ts` | Service + Zustand | `/api/benachrichtigungen` |
+| `backend-fehler.ts` | Hilfsfunktion | erkennt, ob das Backend nicht erreichbar ist (Status 0, 502, 503, 504), und liefert den gemeinsamen Text |
 
 Es gibt **keine** HTTP-Interceptors und **keine** Route Guards. Die Prüfung „ist jemand eingeloggt?“ macht das Dashboard selbst in `ngOnInit` (siehe unten). Die „Models“ (Datentypen) stehen als TypeScript-`interface`s direkt in den Service-Dateien, z. B. `Meldung`, `NeueMeldung`, `MeldungsStatistik` in `meldungen.service.ts`.
 
@@ -1967,6 +1968,8 @@ login(form: Pick<NgForm, 'invalid'>): void {
       this.isSubmitting = false;
       if (error.status === 404) {
         this.errorMessage = 'Die E-Mail-Adresse existiert nicht.';
+      } else if (istBackendNichtErreichbar(error)) {
+        this.errorMessage = BACKEND_NICHT_ERREICHBAR;
       } else {
         this.errorMessage = error.status === 400
           ? 'Bitte geben Sie eine gültige E-Mail-Adresse ein.'
@@ -1982,7 +1985,7 @@ login(form: Pick<NgForm, 'invalid'>): void {
 3. `isSubmitting = true` – der Button wird deaktiviert (`[disabled]="isSubmitting"`), solange der Request läuft.
 4. `pruefeEmail(...).subscribe(...)` – Request senden.
 5. **Erfolg** (`next`): Nutzer im `SessionService` speichern, Oberfläche aktualisieren, zum Dashboard navigieren.
-6. **Fehler** (`error`): 404 → „existiert nicht“, 400 → „ungültige E-Mail“, sonst allgemeine Meldung.
+6. **Fehler** (`error`): 404 → „existiert nicht“, API nicht erreichbar → „Das Backend ist derzeit nicht erreichbar.“, 400 → „ungültige E-Mail“, sonst allgemeine Meldung.
 
 Im Template wird das Eingabefeld mit `[(ngModel)]="email"` verbunden – **Two-Way-Binding**: Tippt der Nutzer, ändert sich `email` in der Komponente, und umgekehrt.
 
@@ -2166,8 +2169,8 @@ Insgesamt gibt es **zehn Meldungen** in drei Städten, und jeder Status kommt vo
 
 | Bereich | Werkzeug | Ort | Umfang (gezählt) |
 | :--- | :--- | :--- | :--- |
-| Backend | JUnit 5, Spring Boot Test, Mockito, MockMvc, ArchUnit | `api/src/test/java/...` | 41 Testdateien mit 327 `@Test`-, 12 `@ParameterizedTest`- und 7 `@ArchTest`-Einträgen, beim Ausführen 395 Tests |
-| Frontend | Vitest über `@angular/build:unit-test` (`app/angular.json`) | `app/src/app/**/*.spec.ts` | 9 Spec-Dateien, 91 Tests beim Ausführen |
+| Backend | JUnit 5, Spring Boot Test, Mockito, MockMvc, ArchUnit | `api/src/test/java/...` | 42 Testdateien mit 332 `@Test`-, 12 `@ParameterizedTest`- und 7 `@ArchTest`-Einträgen, beim Ausführen 400 Tests |
+| Frontend | Vitest über `@angular/build:unit-test` (`app/angular.json`) | `app/src/app/**/*.spec.ts` | 9 Spec-Dateien, 101 Tests beim Ausführen |
 
 Tests im Backend laufen im Spring-Profil **`test`** (`api/src/test/resources/application-test.properties`): eigene, leere H2-Datenbank `cityfeedback-test`, keine Testdaten. Jeder Test legt an, was er braucht. Einzige Ausnahme ist der `TestdatenZuordnungTest`: Er startet die Anwendung im Profil `dev`, weil er genau diese Testdaten prüft.
 
@@ -2182,7 +2185,7 @@ Starten:
 | **Domain-Unit-Tests** | `MeldungTest`, `MeldungDomainEventsTest`, `MeldungsKriteriumTest`, `BuergerTest`, `BearbeiterTest`, `EmailTest`, `StadtTest`, `BenachrichtigungTest`, `NachrichtTest`, `NachrichtenVorlagenTest`, `IdTest` | ohne Spring, ohne Datenbank → sehr schnell |
 | **Domain-Service-Test** | `MeldungsAuswertungTest` | reine Funktionen: Eingabe rein, Ergebnis prüfen |
 | **Application-Service-Tests** | `MeldungServiceTest`, `MeldungServiceEventsTest`, `BuergerServiceTest`, `BearbeiterServiceTest`, `NutzerLoginServiceTest`, `BenachrichtigungServiceTest`, `BenachrichtigungPolicyTest` | mit einem **Repository im Speicher** statt Datenbank |
-| **Controller-Unit-Tests** | `MeldungControllerTest`, `BuergerControllerTest`, `BearbeiterControllerTest`, `LoginControllerTest`, `BenachrichtigungControllerTest` | z. B. mit Mockito (`@ExtendWith(MockitoExtension.class)`) |
+| **Controller-Unit-Tests** | `MeldungControllerTest`, `BuergerControllerTest`, `BearbeiterControllerTest`, `LoginControllerTest`, `BenachrichtigungControllerTest`, `NutzerverwaltungExceptionHandlerTest` | z. B. mit Mockito (`@ExtendWith(MockitoExtension.class)`) |
 | **Repository-Tests** | `JpaMeldungRepositoryTest`, `JpaBuergerRepositoryTest`, `JpaBearbeiterRepositoryTest`, `JpaStadtRepositoryTest`, `JpaBenachrichtigungRepositoryTest` | `@SpringBootTest` + `@ActiveProfiles("test")`, echte H2 |
 | **Integrationstests** | `BenachrichtigungIntegrationTest`, `BearbeiterControllerIntegrationTest`, `StadtControllerIntegrationTest`, `CityfeedbackApiApplicationTests` | ganzer Spring-Kontext |
 | **AOP-Test** | `BenachrichtigungLoggingAspectTest` | Aspekt ohne Spring mit `AspectJProxyFactory` |
@@ -2343,12 +2346,12 @@ describe('LoginComponent', () => {
 
 | Spec-Datei | Testfälle | Prüft u. a. |
 | :--- | :--- | :--- |
-| `dashboard/dashboard.component.spec.ts` | 39 | Rollen, Listen, Buttons, Statistik, Einreichen, Fehlermeldungen |
+| `dashboard/dashboard.component.spec.ts` | 42 | Rollen, Listen, Buttons, Statistik, Einreichen, Fehlermeldungen |
 | `benachrichtigungen.service.spec.ts` | 8 | HTTP-Aufrufe und Zustand der Benachrichtigungen |
 | `meldungen.service.spec.ts` | 8 | richtige URLs und Parameter |
-| `login/login.component.spec.ts` | 8 | Login-Erfolg und Fehlertexte |
+| `login/login.component.spec.ts` | 12 | Login-Erfolg und Fehlertexte |
 | `notification-bell/notification-bell.component.spec.ts` | 8 | Badge, Öffnen, Markieren |
-| `registration/registration.component.spec.ts` | 8 | Registrierung, 409-Fehler |
+| `registration/registration.component.spec.ts` | 12 | Registrierung, 409-Fehler, Backend nicht erreichbar |
 | `nutzer.service.spec.ts` | 7 | Login-Antwort und Rückfall |
 | `header/header.component.spec.ts` | 3 | Navigation, Logout |
 | `staedte.service.spec.ts` | 1 | `GET /api/staedte` |
@@ -2647,10 +2650,10 @@ Beim Start schreibt `config/StartInfoLogger` die Adressen von Swagger UI und Ope
 | **Aggregate Root** | Das „Deckblatt“ eines Aggregats. Nur über sie darf man das Aggregat ändern (z. B. `Meldung`). |
 | **Angular** | Framework von Google für Web-Oberflächen in TypeScript. |
 | **Annotation** | Markierung mit `@` im Code, die dem Framework etwas sagt (`@Service`, `@Test`). |
-| **AOP** | Aspektorientierte Programmierung: Querschnittsaufgaben (Logging ...) an einer Stelle bündeln. |
+| **AOP** | Aspektorientierte Programmierung: übergreifende Aufgaben (Logging ...) an einer Stelle bündeln. |
 | **Application Service** | Steuert einen Anwendungsfall (laden, Fachmethode, speichern), enthält selbst keine Fachregeln. |
 | **ArchUnit** | Bibliothek, die Architekturregeln als Tests prüft. |
-| **Aspekt** | Klasse, die einen Querschnittsbelang bündelt (`@Aspect`). |
+| **Aspekt** | Klasse, die eine übergreifende Aufgabe bündelt (`@Aspect`). |
 | **Bean** | Ein Objekt, das Spring erzeugt und verwaltet (`@Service`, `@Component`, `@Repository` ...). |
 | **Bean Validation** | Prüfregeln per Annotation (`@NotNull`, `@NotBlank`, `@Size`), ausgelöst durch `@Valid`. |
 | **Bounded Context** | Abgegrenzter fachlicher Bereich mit eigener Sprache und eigenem Modell (wie ein Amt). |
@@ -2661,7 +2664,7 @@ Beim Start schreibt `config/StartInfoLogger` die Adressen von Swagger UI und Ope
 | **Context Map** | Bild, das zeigt, wie Bounded Contexts zusammenhängen. |
 | **Controller** | Klasse, die HTTP-Anfragen annimmt (`@RestController`). |
 | **Core / Supporting / Generic Subdomain** | Kerngeschäft / unterstützend / allgemein üblich. |
-| **Cross-cutting Concern** | Querschnittsbelang: wird überall gebraucht, gehört fachlich nirgendwohin (Logging, Transaktionen). |
+| **Cross-cutting Concern** | Übergreifende Aufgabe: wird überall gebraucht, gehört fachlich nirgendwohin (Logging, Transaktionen). |
 | **Dependency Injection** | Ein Objekt bekommt seine Helfer von außen (vom Framework), statt sie selbst zu erzeugen. |
 | **Dependency Inversion** | Innere Schichten definieren Interfaces, äußere Schichten setzen sie um. |
 | **Docker / Container / Image** | Image = Bauplan eines Containers; Container = laufende, abgeschottete Umgebung mit allem Nötigen. |
@@ -2783,7 +2786,7 @@ Beim Start schreibt `config/StartInfoLogger` die Adressen von Swagger UI und Ope
 
 ### AOP
 
-19. **Was ist ein Querschnittsbelang? Beispiele?**
+19. **Was ist eine übergreifende Aufgabe (Cross-Cutting Concern)? Beispiele?**
     Eine Aufgabe, die überall gebraucht wird, aber fachlich nirgends hingehört: Logging, Transaktionen, Sicherheit, Zeitmessung.
 
 20. **Erkläre Join Point, Pointcut, Advice und Weaving am Projekt.**
