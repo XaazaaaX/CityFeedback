@@ -39,6 +39,12 @@ Semesteraufgabe im Modul "Moderne Softwareentwicklung" WS 26/27
   - [Aufgabe 4: Tests erweitern und Refactoring (TDD, Schritt 3)](#aufgabe-4-tests-erweitern-und-refactoring-tdd-schritt-3)
   - [Aufgabe 5: Modularität und Testbarkeit in der CI/CD-Pipeline](#aufgabe-5-modularität-und-testbarkeit-in-der-cicd-pipeline)
   - [Aufgabe 6: Reflexion zu TDD, DDD und LLMs](#aufgabe-6-reflexion-zu-tdd-ddd-und-llms)
+- [Übung 5: Software- und Architekturmetriken](#übung-5-software--und-architekturmetriken)
+  - [Aufgabe 1: Einfache Metriken](#aufgabe-1-einfache-metriken)
+  - [Aufgabe 2: Testabdeckung](#aufgabe-2-testabdeckung)
+  - [Aufgabe 3: Technische Schuld](#aufgabe-3-technische-schuld)
+  - [Aufgabe 4: Frontend](#aufgabe-4-frontend)
+  - [Aufgabe 5: Reflexion zu Metriken und LLM](#aufgabe-5-reflexion-zu-metriken-und-llm)
 - [Übung 6: Domain Events, Benachrichtigungen und AOP](#übung-6-domain-events-benachrichtigungen-und-aop)
   - [Domain Events und Benachrichtigungen](#domain-events-und-benachrichtigungen)
   - [AOP-Analyse](#aop-analyse)
@@ -1221,6 +1227,68 @@ Die Pipeline prüft Commit-Messages und Code-Stil und führt danach alle Tests a
 **LLMs:** Mit LLMs haben wir weniger Zeit mit Schreibarbeit und mehr mit Entscheiden und Prüfen verbracht. Gut geeignet waren sie für wiederkehrenden Code, Konfiguration, Testfälle und Feedback zu eigenen Ideen. Weniger geeignet waren sie für Architekturentscheidungen, weil manche Vorschläge übertrieben waren oder nicht zu unserer Architektur passten. Ein Risiko ist, dass Vorschläge überzeugend klingen und trotzdem Lücken haben, wie der Ausdruck für E-Mail-Adressen, der ungültige Adressen zuließ. Deshalb haben wir Vorschläge nicht ungeprüft übernommen, sondern mit den Fachregeln verglichen und durch Tests abgesichert.
 
 **Fazit:** Beim nächsten Projekt würden wir Fehlerfälle noch gründlicher testen, gemeinsame Bausteine früher festlegen und LLMs wieder einsetzen, die Architektur aber weiter selbst bestimmen.
+
+
+# Übung 5: Software- und Architekturmetriken
+
+Zwei Quellen liefern unsere Werte: Tests, Testabdeckung und Code-Stil prüft jeder Lauf der [Pipeline](#konzept-aufbau-der-pipeline) und zeigt sie in der Job Summary auf GitHub. Komplexität, Parameter, doppelten Code und veraltete Abhängigkeiten haben wir einmalig gemessen (Stand 29.12.2026). Mit der Statistik im Dashboard haben diese Werte nichts zu tun: Sie zählt Meldungen einer Stadt und ist eine Funktion für Bearbeiter.
+
+## Aufgabe 1: Einfache Metriken
+
+Gemessen haben wir das Backend ohne Tests mit PMD, einem Werkzeug zur statischen Codeanalyse:
+
+| Metrik | Wert | Bewertung |
+| :--- | :--- | :--- |
+| Methoden und Konstruktoren | 363 | – |
+| Komplexität pro Methode (Anzahl der Pfade) | im Schnitt 1,2, höchstens 6 | niedrig; der Höchstwert entsteht durch `switch`-Ausdrücke in `Status#kannWechselnNach` und `NachrichtenVorlagen` |
+| Größte Klasse | `Meldung` mit 98 Anweisungen | vertretbar, weil sie als Aggregate Root alle Regeln zur Meldung enthält |
+| Methoden mit fünf oder mehr Parametern | 13, höchstens 10 Parameter | auffällig |
+
+Lange Parameterlisten gibt es vor allem in `Meldung`, `Benachrichtigung`, `Bearbeiter` und den JPA-Klassen, dort beim Erzeugen oder Wiederherstellen eines Objekts aus der Datenbank. Beim Einreichen einer Meldung bündelt bereits ein Command-Objekt die Werte (`ReicheMeldungEinCommand`). Methoden weiter aufzuteilen ist bei dieser Komplexität nicht nötig.
+
+## Aufgabe 2: Testabdeckung
+
+Die Abdeckung messen JaCoCo (API) und Vitest (UI) in der Pipeline. Das Ziel von 80 % ist in beiden Teilen erreicht:
+
+| Teil | Zeilen | Verzweigungen |
+| :--- | :--- | :--- |
+| API | 98,4 % | 92,9 % |
+| UI | 93,5 % | 89,3 % |
+
+Zusätzliche Tests haben wir gezielt dort geschrieben, wo Fachregeln stehen: leere und fehlende Kommentare, Sonderfälle bei E-Mail-Adressen, Namen mit Sonderzeichen, das Speichern von Benachrichtigungen und der Ablauf bis zur abgelehnten Meldung. Die Ideen dafür kamen aus einer Prüfung der Tests mit dem LLM. Dabei fielen auch zwei Fehler im Code auf, siehe [Übung 4](#aufgabe-3-implementierung-mit-llm-als-pair-programmer-tdd-schritt-2). Die größte Lücke in der UI ist die Startseite, für die es keinen eigenen Test gibt.
+
+## Aufgabe 3: Technische Schuld
+
+Regelverletzungen prüft Checkstyle in der Pipeline; aktuell gibt es keine. Doppelten Code haben wir einmalig mit PMD (CPD) gesucht, veraltete Abhängigkeiten mit dem Versions-Plugin von Maven und `npm outdated`.
+
+| Schweregrad | Befund | Vorschlag des LLM | Stand |
+| :--- | :--- | :--- | :--- |
+| Mittel | `BearbeiterExceptionHandler` und `BuergerExceptionHandler` enthalten 30 fast gleiche Zeilen | zusammenführen | nicht umgesetzt, beide bleiben getrennt |
+| Mittel | Veraltete Abhängigkeiten, z. B. Spring Boot 4.1.2 statt 4.2.1 und Angular 22.2 statt 22.3; `package.json` lässt bei Angular Vorabversionen zu | aktualisieren und danach alle Tests ausführen | offen |
+| Mittel | Das Dashboard ist mit 500 Zeilen TypeScript und 447 Zeilen HTML sehr groß | in kleinere Komponenten aufteilen, z. B. Statistik, Meldungsliste und Detailansicht | offen |
+| Niedrig | Lange Parameterlisten (siehe Aufgabe 1) und kleinere Wiederholungen in den Controllern | so lassen | bewusst akzeptiert |
+
+Für die ausgelieferten Pakete der UI meldet `npm audit` keine bekannten Sicherheitslücken.
+
+**Bereits abgebaut:** Die Klasse `Id` lag früher in mehreren Bounded Contexts als Kopie vor. Wir haben sie im Shared Kernel zusammengeführt und damit den doppelten Code entfernt.
+
+## Aufgabe 4: Frontend
+
+Die Oberfläche ist eine Webanwendung mit Angular und TypeScript. Sie besteht aus vier Seiten (Startseite, Registrierung, Anmeldung, Dashboard) sowie Kopfzeile, Fußzeile und Benachrichtigungsglocke, jeweils als eigene Komponente. Das Dashboard ist noch nicht weiter aufgeteilt: Es enthält das Formular für neue Meldungen, die Ansichten für Bürger und Bearbeiter, die Statistik für Bearbeiter und die Detailansicht einer Meldung.
+
+Angebunden sind die wichtigsten Funktionen des Backends: registrieren, anmelden, Meldungen einreichen, zuweisen, kommentieren und abschließen, außerdem Benachrichtigungen und Statistik. Die Komponenten und Services testen wir mit Vitest. Einen Überblick über Seiten und Funktionen gibt [Frontend (Angular)](#frontend-angular).
+
+Das LLM hat uns bei allem geholfen, vom Programmieren bis zum Design. Wir haben die Oberfläche dabei möglichst einfach gehalten.
+
+## Aufgabe 5: Reflexion zu Metriken und LLM
+
+Metriken haben uns geholfen, den Zustand des Codes nicht nur nach Gefühl zu beurteilen. Die Testabdeckung sehen wir nach jedem Lauf der Pipeline direkt in der Job Summary, ebenso Verstöße gegen die Checkstyle-Regeln. Mit über 98 % abgedeckten Zeilen in der API und über 93 % in der Oberfläche liegen wir deutlich über dem Ziel von 80 %.
+
+Die einmalige Messung mit PMD zeigte eine niedrige Komplexität, aber auch Auffälligkeiten, die kein Test findet: doppelten Code in zwei Exception-Handlern und lange Parameterlisten. Gelernt haben wir auch, dass gute Werte nicht alles sagen. Eine Zeile gilt als abgedeckt, sobald ein Test sie ausführt, auch wenn ein wichtiger Fehlerfall noch fehlt. Lange Parameterlisten sind außerdem nicht immer ein Problem, zum Beispiel wenn ein Objekt vollständig aus der Datenbank wiederhergestellt wird. Metriken zeigen also, wo man genauer hinsehen sollte, die Bewertung bleibt unsere Aufgabe.
+
+Beim Frontend hat uns das LLM ähnlich viel geholfen wie beim Backend und bei der Pipeline, hier vom Programmieren bis zum Design. So konnten wir schnell eine funktionierende Oberfläche bauen und an das Backend anbinden. Wir haben sie bewusst einfach gehalten: vier Seiten, eine Benachrichtigungsglocke und keine eigene Fachlogik im Browser. Der Preis dafür ist, dass das Dashboard mit jeder Funktion gewachsen und inzwischen sehr groß ist.
+
+Metriken, LLM und Tests haben sich gut ergänzt: Die Metriken zeigen auffällige Stellen, das LLM schlägt Verbesserungen vor, und die Tests zeigen, ob danach noch alles funktioniert.
 
 
 # Übung 6: Domain Events, Benachrichtigungen und AOP
